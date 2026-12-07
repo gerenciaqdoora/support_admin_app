@@ -31,9 +31,17 @@ export interface AccountAuxiliaryIssue extends ImportIssue { candidates?: Accoun
 export type DocumentTypeCode = '03' | '04';
 export type PersonType = 'natural' | 'juridica';
 
+/** Ficha existente que resuelve la fila (el archivo puede no traer RUT y la ficha sí). El servidor la entrega para mostrarla. */
+export interface MatchedAuxiliary {
+  id: number; by: 'code' | 'document' | 'name' | null; name: string;
+  document_type: DocumentTypeCode | null; rut: string | null;
+}
+
 export interface NormalizedAccountAuxiliary {
   code: string | null; name: string | null; rut: string | null;
   document_type: DocumentTypeCode | null; person_type: PersonType | null;
+  /** Solo lectura: lo calcula el servidor al validar la fila; no se envía al guardar. */
+  matched?: MatchedAuxiliary | null;
 }
 
 export type AccountAuxiliarySkipReason = 'already_associated' | 'standard_manual' | 'manual';

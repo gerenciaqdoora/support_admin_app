@@ -5,7 +5,9 @@ import { Observable } from 'rxjs';
 import { AccountAuxiliaryCandidate, AccountAuxiliaryItem, DocumentTypeCode, NormalizedAccountAuxiliary, PersonType } from '@core/models/account-auxiliary-import.model';
 import { ImportSessionApi } from '@core/services/import-session-api';
 import { NotificationService } from '@core/services/notification.service';
+import { RutFormatPipe } from '@core/pipes/rut-format.pipe';
 import { statusLabel } from '../../consignee-import/consignee-import.utils';
+import { documentLabel, matchCriterionLabel } from '../account-auxiliary-import.utils';
 import { DialogFooterComponent } from '../../puc-manager/dialogs/shared/footer/footer.component';
 import { DialogHeaderComponent } from '../../puc-manager/dialogs/shared/header/header.component';
 
@@ -16,13 +18,15 @@ export interface AccountAuxiliaryItemDialogData {
   api: ImportSessionApi<AccountAuxiliaryItem, NormalizedAccountAuxiliary>;
   /** Avisa a la vista de trabajo que la fila cambió (refresca contadores y tabla). */
   onChanged: () => void;
+  /** Desembolsos y demás cuentas de concepto: el diálogo no muestra tipo de documento, RUT ni tipo de persona. */
+  conceptOnly?: boolean;
 }
 
 /** Diálogo de una fila de auxiliares por cuenta: corregir código, nombre y documento (RUT o pasaporte), confirmar la creación de la ficha y resolver conflictos. */
 @Component({
   selector: 'app-account-auxiliary-item-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, DialogHeaderComponent, DialogFooterComponent],
+  imports: [ReactiveFormsModule, RutFormatPipe, DialogHeaderComponent, DialogFooterComponent],
   template: `
     <div class="standard-dialog-container relative">
       <app-dialog-header [title]="'Fila ' + item().row_number + ' · ' + statusText()" [showCloseButton]="true" (closeDialog)="dialogRef.close()"></app-dialog-header>
@@ -45,8 +49,10 @@ export interface AccountAuxiliaryItemDialogData {
               @for (c of candidates(); track c.id) {
                 <li class="flex items-center justify-between gap-3 rounded-xl bg-white border border-blue-100 px-3 py-2">
                   <span class="min-w-0 text-xs"><span class="font-mono font-bold text-slate-900">{{ c.rut }}</span> · <span class="text-slate-700">{{ c.name }}</span></span>
-                  <button type="button" (click)="useCandidate(c)" [disabled]="busy()"
-                    class="shrink-0 px-3 py-1.5 rounded-lg bg-blue-600 text-white text-[10px] font-black uppercase tracking-widest cursor-pointer disabled:cursor-not-allowed disabled:opacity-40">Usar este RUT</button>
+                  @if (!conceptOnly) {
+                    <button type="button" (click)="useCandidate(c)" [disabled]="busy()"
+                      class="shrink-0 px-3 py-1.5 rounded-lg bg-blue-600 text-white text-[10px] font-black uppercase tracking-widest cursor-pointer disabled:cursor-not-allowed disabled:opacity-40">Usar este RUT</button>
+                  }
                 </li>
               }
             </ul>
@@ -75,6 +81,18 @@ export interface AccountAuxiliaryItemDialogData {
                   class="px-4 py-2 rounded-xl bg-amber-600 text-white text-[10px] font-black uppercase tracking-widest cursor-pointer disabled:cursor-not-allowed disabled:opacity-40">Es el mismo auxiliar</button>
               }
             </section>
+          } @else if (w.code === 'CONCEPT_EXISTS') {
+            <section class="rounded-2xl border px-4 py-3 space-y-2" aria-label="Vincular a un auxiliar existente"
+              [class.border-emerald-200]="w.verified" [class.bg-emerald-50]="w.verified" [class.border-amber-200]="!w.verified" [class.bg-amber-50]="!w.verified">
+              <p class="text-[10px] font-black uppercase tracking-widest" [class.text-emerald-700]="w.verified" [class.text-amber-700]="!w.verified">
+                {{ w.verified ? 'Vínculo confirmado' : 'Ya existe un auxiliar con este nombre · confirme el vínculo' }}
+              </p>
+              <p class="text-xs text-slate-800">Se vinculará, <strong>sin modificarlo</strong>, al auxiliar existente <span class="font-bold">{{ w.original }}</span> y se le agregará el código SIGAD de la fila.</p>
+              @if (!w.verified) {
+                <button type="button" (click)="verify(w.code)" [disabled]="busy()"
+                  class="px-4 py-2 rounded-xl bg-amber-600 text-white text-[10px] font-black uppercase tracking-widest cursor-pointer disabled:cursor-not-allowed disabled:opacity-40">Es el mismo auxiliar</button>
+              }
+            </section>
           } @else if (w.code === 'BROKEN_CHARACTERS') {
             <section class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 space-y-2" aria-label="Caracteres corregidos">
               <p class="text-[10px] font-black uppercase tracking-widest text-amber-700">{{ w.verified ? 'Corrección verificada' : 'Caracteres corregidos · verifique' }}</p>
@@ -90,6 +108,17 @@ export interface AccountAuxiliaryItemDialogData {
         @if (item().infos.length) {
           <section class="rounded-2xl border border-blue-100 bg-blue-50/60 px-4 py-3" aria-label="Información de la fila">
             <ul class="space-y-1">@for (i of item().infos; track $index) { <li class="text-xs font-semibold text-blue-900">{{ i.message }}</li> }</ul>
+          </section>
+        }
+
+        @if (item().normalized.matched; as m) {
+          <section class="rounded-2xl border border-emerald-200 bg-emerald-50/60 px-4 py-3" aria-label="Ficha existente que se asociará">
+            <h3 class="text-[10px] font-black uppercase tracking-widest text-emerald-700">Ficha existente que se asociará · {{ criterion(m.by) }}</h3>
+            <dl class="mt-2 grid grid-cols-3 gap-4">
+              <div><dt class="text-[10px] font-black uppercase tracking-wide text-slate-400">Tipo de documento</dt><dd class="text-xs font-bold text-slate-800">{{ docLabel(m.document_type) }}</dd></div>
+              <div><dt class="text-[10px] font-black uppercase tracking-wide text-slate-400">{{ m.document_type === '04' ? 'Pasaporte' : 'RUT' }}</dt><dd class="text-xs font-bold font-mono text-slate-800">{{ m.rut ? (m.document_type === '04' ? m.rut : (m.rut | rutFormat)) : '—' }}</dd></div>
+              <div><dt class="text-[10px] font-black uppercase tracking-wide text-slate-400">Nombre en el sistema</dt><dd class="text-xs font-bold text-slate-800 break-words">{{ m.name }}</dd></div>
+            </dl>
           </section>
         }
 
@@ -112,6 +141,7 @@ export interface AccountAuxiliaryItemDialogData {
               <div><label for="a-code" [class]="lbl">Código</label><input id="a-code" formControlName="code" [class]="field" autocomplete="off" /></div>
               <div class="col-span-2"><label for="a-name" [class]="lbl">Nombre</label><input id="a-name" formControlName="name" [class]="field" autocomplete="off" /></div>
             </div>
+            @if (!conceptOnly) {
             <div class="grid grid-cols-3 gap-4">
               <div>
                 <label for="a-doc-type" [class]="lbl">Tipo de documento</label>
@@ -130,6 +160,7 @@ export interface AccountAuxiliaryItemDialogData {
                 </select>
               </div>
             </div>
+            }
           </form>
         </div>
       </div>
@@ -159,7 +190,8 @@ export class AccountAuxiliaryItemPanelComponent {
 
   readonly lbl = 'block mb-1.5 text-xs font-bold text-gray-700';
   readonly field = 'h-11 w-full rounded-xl border border-gray-300 bg-white px-3.5 text-sm text-gray-900 shadow-sm outline-none transition-all focus:border-primary-500 focus:ring-1 focus:ring-primary-500';
-  readonly originalKeys = ['code', 'name', 'rut'];
+  readonly conceptOnly = this.data.conceptOnly === true;
+  readonly originalKeys = this.conceptOnly ? ['code', 'name'] : ['code', 'name', 'rut'];
   readonly form = this._fb.group({ code: [''], name: [''], document_type: [''], rut: [''], person_type: [''] });
 
   constructor() {
@@ -171,6 +203,8 @@ export class AccountAuxiliaryItemPanelComponent {
   }
 
   statusText(): string { return statusLabel(this.item().status); }
+  docLabel = documentLabel;
+  criterion = matchCriterionLabel;
   originalLabel(key: string): string { return key === 'code' ? 'Código' : key === 'name' ? 'Descripción' : 'Rut'; }
 
   /** Fichas existentes que calzan por nombre, entregadas por el servidor junto al error de la fila. */

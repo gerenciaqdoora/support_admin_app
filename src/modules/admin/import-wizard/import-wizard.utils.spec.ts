@@ -126,6 +126,12 @@ describe('import-wizard.utils', () => {
   });
 });
 
+describe('paso de desembolsos', () => {
+  it('enlaza a la pantalla de la importación', () => {
+    expect(stepLink('disbursements', 7)).toEqual(['/admin/disbursement-import', 7]);
+  });
+});
+
 describe('paso repetible de auxiliares por cuenta', () => {
   it('enlaza a la pantalla de la importación', () => {
     expect(stepLink('account_auxiliaries', 7)).toEqual(['/admin/account-auxiliary-import', 7]);

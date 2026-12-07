@@ -22,6 +22,7 @@ const STEP_ROUTES: Record<string, (companyId: number) => (string | number)[]> = 
   providers: (companyId) => ['/admin/supplier-import', companyId],
   employees: (companyId) => ['/admin/employee-import', companyId],
   issuers: (companyId) => ['/admin/issuer-import', companyId],
+  disbursements: (companyId) => ['/admin/disbursement-import', companyId],
   account_auxiliaries: (companyId) => ['/admin/account-auxiliary-import', companyId],
 };
 

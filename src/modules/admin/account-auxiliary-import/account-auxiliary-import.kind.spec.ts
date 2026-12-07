@@ -29,4 +29,17 @@ describe('ACCOUNT_AUXILIARY_KIND', () => {
     expect(column.value(rut)).toContain('12.345.678');
     expect(column.value(vacio)).toBe('');
   });
+
+  it('muestra el documento de la ficha encontrada cuando el archivo no trae RUT', () => {
+    const column = ACCOUNT_AUXILIARY_KIND.columns[1];
+    const porNombre = { normalized: { rut: null, document_type: null, matched: { id: 5, by: 'name', name: 'ACOSTA Y AGUAYO S.A.', document_type: '03', rut: '123456785' } } } as never;
+    const pasaporte = { normalized: { rut: null, document_type: null, matched: { id: 6, by: 'code', name: 'X', document_type: '04', rut: 'AB123456' } } } as never;
+    const propio = { normalized: { rut: '111111111', document_type: '03', matched: { id: 5, by: 'document', name: 'X', document_type: '03', rut: '123456785' } } } as never;
+    const sinRut = { normalized: { rut: null, document_type: null, matched: { id: 7, by: 'code', name: 'CONCEPTO', document_type: null, rut: null } } } as never;
+
+    expect(column.value(porNombre)).toContain('12.345.678');
+    expect(column.value(pasaporte)).toBe('Pasaporte AB123456');
+    expect(column.value(propio)).toContain('11.111.111');
+    expect(column.value(sinRut)).toBe('');
+  });
 });

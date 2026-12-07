@@ -17,6 +17,7 @@ export const ACCOUNT_AUXILIARY_ISSUE_LABELS: Record<string, string> = {
   AUX_KIND_MISMATCH: 'Tipo de auxiliar distinto', AUX_HAS_OTHER_CODE: 'Auxiliar con otro código', CODE_RUT_MISMATCH: 'Código y documento no coinciden',
   AUXILIARY_NOT_FOUND: 'Auxiliar no encontrado', NAME_MATCH_NOT_ENABLED: 'Cruce por nombre sin habilitar',
   AUXILIARY_TO_CREATE: 'Por crear: confirme', NAME_DIFFERS: 'Nombre distinto', BROKEN_CHARACTERS: 'Caracteres corregidos',
+  CONCEPT_EXISTS: 'Ya existe: confirme',
 };
 
 export { normalizeHeader };

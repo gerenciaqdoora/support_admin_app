@@ -8,12 +8,17 @@ import { AccountAuxiliaryItemDialogData, AccountAuxiliaryItemPanelComponent } fr
 
 const rutPipe = new RutFormatPipe();
 
-/** Documento tal como se muestra en la tabla: RUT con formato o pasaporte con su etiqueta. */
+/**
+ * Documento tal como se muestra en la tabla: RUT con formato o pasaporte con su etiqueta. Si el archivo no trae documento,
+ * se muestra el de la ficha existente que resuelve la fila.
+ */
 const documentText = (item: AccountAuxiliaryItem): string => {
   const n = item.normalized;
-  if (!n.rut) return '';
+  const rut = n.rut ?? n.matched?.rut ?? null;
+  if (!rut) return '';
+  const type = n.rut ? n.document_type : n.matched?.document_type;
 
-  return n.document_type === '04' ? `Pasaporte ${n.rut}` : rutPipe.transform(n.rut);
+  return type === '04' ? `Pasaporte ${rut}` : rutPipe.transform(rut);
 };
 
 export const ACCOUNT_AUXILIARY_KIND: ImportKind = {
