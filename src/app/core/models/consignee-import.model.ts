@@ -53,6 +53,15 @@ export interface ConsigneeImportProgress { status: ImportSessionStatus; total: n
 
 export interface Pagination { length: number; size: number; page: number; lastPage: number; startIndex: number; endIndex: number; }
 export interface Paginated<T> { records: T[]; pagination: Pagination; }
+/** Resultado del reintento masivo de filas fallidas. */
+export interface RetryFailedResult { retried: number; ready: number; still_blocked: number; }
+
+/** Resultado de la omisión en bloque de filas. */
+export interface SkipItemsResult { skipped: number; }
+
+/** Resultado de finalizar la sesión (cierre completed). */
+export interface FinalizeResult { status: ImportSessionStatus; counts: Partial<Record<ImportItemStatus, number>>; }
+
 
 export interface ImportItemFilters { status?: ImportItemStatus | null; issue?: string | null; search?: string | null; group_key?: string | null; page: number; size: number; }
 

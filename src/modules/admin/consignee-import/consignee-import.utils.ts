@@ -1,4 +1,4 @@
-import { ImportItemStatus } from '@core/models/consignee-import.model';
+import { ImportItemStatus, RetryFailedResult } from '@core/models/consignee-import.model';
 
 export const BATCH_SIZE = 500;
 export const POLL_MS = 3000;
@@ -53,4 +53,28 @@ export function formatElapsed(ms: number): string {
 
 export function isStalled(lastChangeMs: number, nowMs: number, limitMs: number): boolean {
   return nowMs - lastChangeMs >= limitMs;
+}
+
+export function retryFailedMessage(r: RetryFailedResult): string {
+  if (r.retried === 0) return 'No había filas fallidas para reintentar.';
+
+  return r.still_blocked === 0
+    ? `${r.ready} filas listas para ejecutar.`
+    : `${r.ready} filas listas para ejecutar; ${r.still_blocked} requieren revisión.`;
+}
+
+/** Texto de por qué no se puede finalizar (null = se puede): quedan filas por ejecutar, corregir u omitir. */
+export function finalizeBlockedReason(counts: Partial<Record<ImportItemStatus, number>>): string | null {
+  if (totalOpen(counts) === 0) return null;
+  const parts: [number, string][] = [
+    [counts.pending ?? 0, 'pendientes'], [counts.edited ?? 0, 'en revisión'], [counts.ready ?? 0, 'listas'], [counts.failed ?? 0, 'fallidas'],
+  ];
+
+  return `Quedan ${parts.filter(([n]) => n > 0).map(([n, label]) => `${n} ${label}`).join(', ')}. Ejecútelas u omítalas para finalizar.`;
+}
+
+export function skipConfirmMessage(total: number, issueLabel: string | null): string {
+  const scope = issueLabel ? ` (problema: ${issueLabel})` : '';
+
+  return `Se omitirán ${total} filas${scope}. No se importarán, pero podrá restaurarlas una a una antes de finalizar la sesión.`;
 }

@@ -1,4 +1,4 @@
-import { STALL_MS, chunkRows, formatElapsed, isStalled, runProgress, statusLabel, totalOpen } from './consignee-import.utils';
+import { STALL_MS, chunkRows, formatElapsed, finalizeBlockedReason, isStalled, retryFailedMessage, runProgress, skipConfirmMessage, statusLabel, totalOpen } from './consignee-import.utils';
 
 describe('consignee-import.utils', () => {
   it('divide las filas en lotes de 500', () => {
@@ -37,5 +37,46 @@ describe('consignee-import.utils', () => {
     expect(isStalled(1_000, 1_000 + STALL_MS - 1, STALL_MS)).toBe(false);
     expect(isStalled(1_000, 1_000 + STALL_MS, STALL_MS)).toBe(true);
     expect(STALL_MS).toBe(45_000);
+  });
+});
+
+describe('retryFailedMessage', () => {
+  it('todas listas', () => {
+    expect(retryFailedMessage({ retried: 600, ready: 600, still_blocked: 0 })).toBe('600 filas listas para ejecutar.');
+  });
+
+  it('algunas requieren revisión', () => {
+    expect(retryFailedMessage({ retried: 600, ready: 580, still_blocked: 20 })).toBe('580 filas listas para ejecutar; 20 requieren revisión.');
+  });
+
+  it('ninguna fallida', () => {
+    expect(retryFailedMessage({ retried: 0, ready: 0, still_blocked: 0 })).toBe('No había filas fallidas para reintentar.');
+  });
+});
+
+describe('finalizeBlockedReason', () => {
+  it('sin filas abiertas no bloquea', () => {
+    expect(finalizeBlockedReason({ imported: 2765, skipped: 162 })).toBeNull();
+  });
+
+  it('explica qué falta, sin mostrar los ceros', () => {
+    expect(finalizeBlockedReason({ pending: 145, edited: 11, ready: 0, failed: 0, imported: 10 }))
+      .toBe('Quedan 145 pendientes, 11 en revisión. Ejecútelas u omítalas para finalizar.');
+  });
+
+  it('incluye listas y fallidas', () => {
+    expect(finalizeBlockedReason({ ready: 3, failed: 2 })).toBe('Quedan 3 listas, 2 fallidas. Ejecútelas u omítalas para finalizar.');
+  });
+});
+
+describe('skipConfirmMessage', () => {
+  it('con problema filtrado', () => {
+    expect(skipConfirmMessage(40, 'Correo inválido'))
+      .toBe('Se omitirán 40 filas (problema: Correo inválido). No se importarán, pero podrá restaurarlas una a una antes de finalizar la sesión.');
+  });
+
+  it('sin filtro de problema', () => {
+    expect(skipConfirmMessage(156, null))
+      .toBe('Se omitirán 156 filas. No se importarán, pero podrá restaurarlas una a una antes de finalizar la sesión.');
   });
 });

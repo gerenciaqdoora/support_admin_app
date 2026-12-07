@@ -4,6 +4,8 @@ Todos los cambios notables de este proyecto serán documentados en este archivo.
 
 ---
 
+- [2026-12-07] feat(importaciones): reintento masivo de filas fallidas, omitir en bloque las filas del filtro activo y finalizar la sesión desde la pantalla común, con sondeo de avance que sobrevive a errores transitorios de red
+
 - [2026-11-16] feat(importaciones): cuentas RCV por defecto (venta y compra) en la importación de consignatarios y proveedores, y cuentas maestras adicionales (IVA Débito, IVA Crédito y Retención 2ª Categoría) con verificación, asociación a IVA GENERAL y asignación desde el plan de la empresa
 
 - [2026-11-12] feat(importaciones): panel de progreso con anillo animado, barra, contadores en vivo, tiempo y tarjeta de resultado con Continuar al ejecutar una importación masiva
@@ -47,7 +49,6 @@ Todos los cambios notables de este proyecto serán documentados en este archivo.
 - [2026-08-12] refactor(tickets): limpiar simulaciones y conectar servicio de tickets a endpoints reales de api
 
 - [2026-08-05] feat(puc-sii): refactorizar auxiliar sin RUT en PUC y agregar módulo de gestión SII
-
 
 - [2026-05-29] feat(clients): implementar registro de clientes con bento grid y refactorizar inputs a diseño premium tailwind
 

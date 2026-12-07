@@ -1,12 +1,12 @@
 import { ConfirmService } from '../../../shared/confirm-dialog/confirm.service';
 import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { EMPTY, expand, reduce } from 'rxjs';
+import { EMPTY, expand, forkJoin, reduce } from 'rxjs';
 import { ActivatedRoute } from '@angular/router';
 import { ImportItem, ImportKind } from '@core/imports/import-kind';
 import { NotificationService } from '@core/services/notification.service';
 import { ConsigneeImportSession, ImportItemStatus, Pagination } from '@core/models/consignee-import.model';
-import { statusLabel } from '../consignee-import.utils';
+import { skipConfirmMessage, statusLabel } from '../consignee-import.utils';
 import { MatDialog } from '@angular/material/dialog';
 
 const STATUSES: ImportItemStatus[] = ['ready', 'pending', 'edited', 'skipped', 'imported', 'failed'];
@@ -50,6 +50,12 @@ const STATUSES: ImportItemStatus[] = ['ready', 'pending', 'edited', 'skipped', '
           <button type="button" (click)="bulkVerify()"
             class="px-4 py-2.5 min-h-[44px] rounded-2xl bg-amber-600 hover:bg-amber-500 text-white text-[10px] font-black uppercase tracking-widest transition-all active:scale-95 cursor-pointer">
             Verificar todas las filas de este filtro ({{ pagination()?.length ?? 0 }})
+          </button>
+        }
+        @if (canSkipFiltered()) {
+          <button type="button" (click)="skipFiltered()"
+            class="px-4 py-2.5 min-h-[44px] rounded-2xl bg-slate-700 hover:bg-slate-600 text-white text-[10px] font-black uppercase tracking-widest transition-all active:scale-95 cursor-pointer">
+            {{ issue() || search() ? 'Omitir filtradas' : 'Omitir todas las con problemas' }}
           </button>
         }
       </div>
@@ -239,6 +245,46 @@ export class ImportWorkComponent {
       this._api.bulkVerify(this.companyId(), this.session().id, this.kind.bulkVerifyCode ?? '', items.map((r) => r.id)).subscribe({
         next: (r) => { this._notification.success(`${r.verified} filas verificadas.`); this.setIssue(''); this.changed.emit(); },
         error: (err) => this._notification.error(err?.error?.message ?? 'No se pudo verificar en bloque.'),
+      });
+    });
+  }
+
+  /** Visible si hay filas con problemas y el filtro de estado no las excluye (omitir solo aplica a pendientes y en revisión). */
+  canSkipFiltered(): boolean {
+    const counts = this.session().counts;
+    const hasOpen = (counts.pending ?? 0) + (counts.edited ?? 0) > 0;
+    const s = this.status();
+
+    return hasOpen && (s === null || s === 'pending' || s === 'edited');
+  }
+
+  /** Cuenta en el servidor lo que se omitiría (pendientes + en revisión del filtro) antes de pedir confirmación. */
+  skipFiltered(): void {
+    const statuses: ImportItemStatus[] = this.status() ? [this.status()!] : ['pending', 'edited'];
+    forkJoin(statuses.map((st) => this._api.listItems(this.companyId(), this.session().id, {
+      status: st, issue: this.issue(), search: this.search() || null, page: 0, size: 10,
+    }))).pipe(takeUntilDestroyed(this._destroyRef)).subscribe({
+      next: (pages) => {
+        const total = pages.reduce((sum, p) => sum + p.pagination.length, 0);
+        if (total === 0) { this._notification.info('No hay filas pendientes en este filtro.'); return; }
+        this.confirmSkip(total);
+      },
+      error: () => this._notification.error('No se pudieron contar las filas del filtro.'),
+    });
+  }
+
+  private confirmSkip(total: number): void {
+    const issue = this.issue();
+    this._confirm.confirm({
+      title: '¿Omitir las filas filtradas?',
+      message: skipConfirmMessage(total, issue ? this.issueLabel(issue) : null),
+      confirmText: 'Omitir',
+      tone: 'danger',
+    }).subscribe((ok) => {
+      if (!ok) return;
+      this._api.skipItems(this.companyId(), this.session().id, { status: this.status(), issue, search: this.search() || null }).subscribe({
+        next: (r) => { this._notification.success(`${r.skipped} filas omitidas.`); this.setIssue(''); this.changed.emit(); },
+        error: (err) => this._notification.error(err?.error?.message ?? 'No se pudo omitir en bloque.'),
       });
     });
   }

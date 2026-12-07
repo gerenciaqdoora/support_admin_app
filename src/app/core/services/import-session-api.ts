@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import {
-  ConsigneeImportProgress, ConsigneeImportSession, ImportItemFilters, MasterAccountOptions, Paginated, ParsedSigadFile, ParsedSigadRow,
+  ConsigneeImportProgress, ConsigneeImportSession, ImportItemFilters, MasterAccountOptions, Paginated, ParsedSigadFile, ParsedSigadRow, RetryFailedResult, FinalizeResult, SkipItemsResult, ImportItemStatus,
 } from '../models/consignee-import.model';
 
 export interface ApiEnvelope<T> { data: T; message: string; }
@@ -76,6 +76,26 @@ export abstract class ImportSessionApi<TItem, TNormalized> {
 
   bulkVerify(companyId: number, sessionId: number, code: string, itemIds: number[]) {
     return this.data(this._http.post<ApiEnvelope<{ verified: number }>>(`${this.prefix(companyId)}/session/${sessionId}/items/verify`, { warning_code: code, item_ids: itemIds }));
+  }
+
+  /** Revalida en bloque las filas fallidas de la sesión; las que pasan quedan listas para ejecutar (no ejecuta). */
+  retryFailed(companyId: number, sessionId: number) {
+    return this.data(this._http.post<ApiEnvelope<RetryFailedResult>>(`${this.prefix(companyId)}/session/${sessionId}/items/retry-failed`, {}));
+  }
+
+  /** Omite en bloque las filas pending/edited que cumplen el filtro (el servidor reaplica el filtro; nunca toca ready/failed). */
+  skipItems(companyId: number, sessionId: number, filters: { status?: ImportItemStatus | null; issue?: string | null; search?: string | null }) {
+    const body: Record<string, string> = {};
+    for (const key of ['status', 'issue', 'search'] as const) {
+      const value = filters[key];
+      if (value) body[key] = value;
+    }
+    return this.data(this._http.post<ApiEnvelope<SkipItemsResult>>(`${this.prefix(companyId)}/session/${sessionId}/items/skip`, body));
+  }
+
+  /** Cierra la sesión como completada; exige que no queden filas pending/edited/ready/failed. */
+  finalize(companyId: number, sessionId: number) {
+    return this.data(this._http.post<ApiEnvelope<FinalizeResult>>(`${this.prefix(companyId)}/session/${sessionId}/finalize`, {}));
   }
 
   skipItem(companyId: number, itemId: number) { return this.data(this._http.post<ApiEnvelope<TItem>>(`${this.prefix(companyId)}/items/${itemId}/skip`, {})); }

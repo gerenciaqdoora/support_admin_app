@@ -2,7 +2,7 @@ import { ConfirmService } from '../../shared/confirm-dialog/confirm.service';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnDestroy, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { concatMap, finalize, from, interval, switchMap, takeWhile, tap, toArray } from 'rxjs';
+import { catchError, concatMap, filter, finalize, from, interval, of, switchMap, takeWhile, tap, toArray } from 'rxjs';
 import { ImportKind } from '@core/imports/import-kind';
 import { NotificationService } from '@core/services/notification.service';
 import { QdooraAlertService } from '@core/components/alert/alert.service';
@@ -17,7 +17,7 @@ import { RcvDefaultsPanelComponent } from '../supplier-import/rcv-defaults/rcv-d
 import { SharedAlertComponent } from '@shared/alert/alert.component';
 import { FileDropzoneComponent } from '@shared/file-dropzone/file-dropzone.component';
 import { ConsigneeImportRouteData } from './consignee-import.resolver';
-import { POLL_MS, RunBase, chunkRows, totalOpen } from './consignee-import.utils';
+import { POLL_MS, RunBase, chunkRows, finalizeBlockedReason, retryFailedMessage, totalOpen } from './consignee-import.utils';
 import { ImportWorkComponent } from './import-work/import-work.component';
 import { ImportProgressPanelComponent } from './import-progress/import-progress-panel.component';
 
@@ -62,7 +62,16 @@ interface RunState { base: RunBase; startedAt: number; finishedAt: number | null
             </div>
             @if (stage() === 'work') {
               <button (click)="execute()" [disabled]="!(s.counts.ready ?? 0) || busy() || !!warning()" [attr.title]="warning() ? 'Resuelva la diferencia de cuenta maestra para ejecutar' : null" class="cursor-pointer disabled:cursor-not-allowed px-4 py-2 rounded-xl bg-blue-600 text-white font-black uppercase disabled:opacity-40">
+              @if ((s.counts.failed ?? 0) > 0) {
+                <button (click)="retryFailed()" [disabled]="busy()" class="cursor-pointer disabled:cursor-not-allowed px-4 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-800 font-black uppercase disabled:opacity-40">
+                  Reintentar fallidas ({{ s.counts.failed }})
+                </button>
+              }
                 Ejecutar ({{ s.counts.ready ?? 0 }})
+              </button>
+              <button (click)="finalize()" [disabled]="!!finalizeBlocked() || busy()" [attr.title]="finalizeBlocked()"
+                class="cursor-pointer disabled:cursor-not-allowed px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 font-black uppercase disabled:opacity-40">
+                Finalizar sesión
               </button>
               <button (click)="abort()" [disabled]="busy()" class="cursor-pointer disabled:cursor-not-allowed px-4 py-2 rounded-xl border border-slate-200 font-black uppercase">Cancelar sesión</button>
             }
@@ -197,6 +206,9 @@ export class ConsigneeImportComponent implements OnDestroy {
   /** Texto del loader a pantalla completa mientras corre una acción corta (p. ej. cancelar). */
   readonly busyLabel = signal<string | null>(null);
   readonly sent = signal(0);
+  /** Por qué no se puede finalizar (null = se puede): solo sin filas pending/edited/ready/failed. */
+  readonly finalizeBlocked = computed(() => finalizeBlockedReason(this.session()?.counts ?? {}));
+
   readonly progress = computed(() => {
     const total = this.parsed()?.rows.length ?? 0;
     return total ? Math.min(100, Math.round((this.sent() / total) * 100)) : 0;
@@ -293,6 +305,52 @@ export class ConsigneeImportComponent implements OnDestroy {
       .subscribe((s) => { if (s) this.session.set(s); });
   }
 
+  /** Cierra la sesión como completada (irreversible); solo si no quedan filas abiertas. */
+  finalize(): void {
+    const s = this.session();
+    if (!s) return;
+    this._confirm.confirm({
+      title: '¿Finalizar la sesión?',
+      message: `Se cerrará la sesión con ${s.counts.imported ?? 0} filas importadas y ${s.counts.skipped ?? 0} omitidas, y se guardará su respaldo.`,
+      warning: 'Acción irreversible: la sesión no se puede reabrir.',
+      confirmText: 'Finalizar',
+      tone: 'danger',
+    }).subscribe((ok) => {
+      if (!ok) return;
+      this.busy.set(true);
+      this._api.finalize(this.companyId, s.id).pipe(finalize(() => this.busy.set(false))).subscribe({
+        next: (r) => {
+          this.session.update((cur) => (cur ? { ...cur, status: r.status, counts: r.counts } : cur));
+          this._notification.success('Sesión finalizada.');
+          this.afterProcessing();
+        },
+        error: (err) => this._notification.error(err?.error?.message ?? 'No se pudo finalizar la sesión.'),
+      });
+    });
+  }
+
+  /** Revalida en bloque las filas fallidas; quedan listas para ejecutar, pero no se ejecuta nada. */
+  retryFailed(): void {
+    const s = this.session();
+    if (!s) return;
+    this._confirm.confirm({
+      title: '¿Reintentar las filas fallidas?',
+      message: `Se revalidarán ${s.counts.failed ?? 0} filas fallidas y volverán a la lista de listas para ejecutar. No se ejecuta nada todavía.`,
+      confirmText: 'Reintentar',
+      tone: 'primary',
+    }).subscribe((ok) => {
+      if (!ok) return;
+      this.busy.set(true);
+      this._api.retryFailed(this.companyId, s.id).pipe(finalize(() => this.busy.set(false))).subscribe({
+        next: (result) => {
+          this._notification.success(retryFailedMessage(result));
+          this.refreshSession();
+        },
+        error: (err) => this._notification.error(err?.error?.message ?? 'No se pudo reintentar las filas fallidas.'),
+      });
+    });
+  }
+
   execute(): void {
     const s = this.session();
     if (!s) return;
@@ -322,8 +380,21 @@ export class ConsigneeImportComponent implements OnDestroy {
 
   private poll(): void {
     const id = this.session()!.id;
+    // Un error transitorio (API reiniciándose, red) NO debe matar el sondeo: se ignora y se reintenta en el
+    // siguiente ciclo. Solo tras varios fallos seguidos se avisa, y se sigue intentando.
+    let consecutiveErrors = 0;
     interval(POLL_MS).pipe(
-      switchMap(() => this._api.progress(this.companyId, id)),
+      switchMap(() => this._api.progress(this.companyId, id).pipe(
+        tap(() => { consecutiveErrors = 0; }),
+        catchError(() => {
+          if (++consecutiveErrors === 5) {
+            this._notification.error('Se perdió la conexión con el avance de la importación. Sigue en el servidor; se reintenta automáticamente.');
+          }
+
+          return of(null);
+        }),
+      )),
+      filter((p): p is NonNullable<typeof p> => p !== null),
       takeWhile((p) => p.status === 'processing', true),
       takeUntilDestroyed(this._destroyRef),
     ).subscribe((p) => {
