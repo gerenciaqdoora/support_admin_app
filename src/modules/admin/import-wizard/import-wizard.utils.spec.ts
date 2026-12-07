@@ -129,6 +129,7 @@ describe('import-wizard.utils', () => {
 describe('paso de desembolsos', () => {
   it('enlaza a la pantalla de la importación', () => {
     expect(stepLink('disbursements', 7)).toEqual(['/admin/disbursement-import', 7]);
+    expect(stepLink('payable_disbursements', 7)).toEqual(['/admin/payable-disbursement-import', 7]);
   });
 });
 

@@ -12,7 +12,7 @@ const rutPipe = new RutFormatPipe();
  * Documento tal como se muestra en la tabla: RUT con formato o pasaporte con su etiqueta. Si el archivo no trae documento,
  * se muestra el de la ficha existente que resuelve la fila.
  */
-const documentText = (item: AccountAuxiliaryItem): string => {
+export const documentText = (item: AccountAuxiliaryItem): string => {
   const n = item.normalized;
   const rut = n.rut ?? n.matched?.rut ?? null;
   if (!rut) return '';

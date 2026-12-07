@@ -4,6 +4,8 @@ Todos los cambios notables de este proyecto serán documentados en este archivo.
 
 ---
 
+- [2026-12-07] feat(importaciones): pantalla de importación de desembolsos por pagar (lector del archivo SIGAD con columna Rut opcional, API, configuración con columna de documento y ruta) y enlace del paso 6 en el asistente
+
 - [2026-12-07] feat(importaciones): pantalla de importación de desembolsos (lector del archivo SIGAD, API, configuración y ruta), paso 5 del asistente, confirmación de vínculo CONCEPT_EXISTS en el diálogo de fila y ficha existente en el paso de auxiliares por cuenta
 
 - [2026-12-07] feat(importaciones): pantalla de importación de auxiliares por cuenta con lector del archivo SIGAD, paso de verificación de la cuenta y el nuevo paso en el asistente de importaciones

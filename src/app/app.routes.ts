@@ -8,6 +8,7 @@ import { EMPLOYEE_KIND } from '@modules/admin/employee-import/employee-import.ki
 import { ISSUER_KIND } from '@modules/admin/issuer-import/issuer-import.kind';
 import { ACCOUNT_AUXILIARY_KIND } from '@modules/admin/account-auxiliary-import/account-auxiliary-import.kind';
 import { DISBURSEMENT_KIND } from '@modules/admin/disbursement-import/disbursement-import.kind';
+import { PAYABLE_DISBURSEMENT_KIND } from '@modules/admin/payable-disbursement-import/payable-disbursement-import.kind';
 import { importWizardResolver } from '@modules/admin/import-wizard/import-wizard.resolver';
 
 export const routes: Routes = [
@@ -181,6 +182,13 @@ export const routes: Routes = [
           import('@modules/admin/consignee-import/consignee-import.component').then((m) => m.ConsigneeImportComponent),
         resolve: { importData: consigneeImportResolver },
         data: { breadcrumb: 'Importar desembolsos', kind: DISBURSEMENT_KIND },
+      },
+      {
+        path: 'admin/payable-disbursement-import/:companyId',
+        loadComponent: () =>
+          import('@modules/admin/consignee-import/consignee-import.component').then((m) => m.ConsigneeImportComponent),
+        resolve: { importData: consigneeImportResolver },
+        data: { breadcrumb: 'Importar desembolsos por pagar', kind: PAYABLE_DISBURSEMENT_KIND },
       },
       {
         path: 'admin/account-auxiliary-import/:companyId',
