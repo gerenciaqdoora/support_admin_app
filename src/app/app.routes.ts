@@ -6,6 +6,7 @@ import { CONSIGNEE_KIND } from '@modules/admin/consignee-import/consignee-import
 import { SUPPLIER_KIND } from '@modules/admin/supplier-import/supplier-import.kind';
 import { EMPLOYEE_KIND } from '@modules/admin/employee-import/employee-import.kind';
 import { ISSUER_KIND } from '@modules/admin/issuer-import/issuer-import.kind';
+import { ACCOUNT_AUXILIARY_KIND } from '@modules/admin/account-auxiliary-import/account-auxiliary-import.kind';
 import { importWizardResolver } from '@modules/admin/import-wizard/import-wizard.resolver';
 
 export const routes: Routes = [
@@ -172,6 +173,13 @@ export const routes: Routes = [
           import('@modules/admin/consignee-import/consignee-import.component').then((m) => m.ConsigneeImportComponent),
         resolve: { importData: consigneeImportResolver },
         data: { breadcrumb: 'Importar emisores', kind: ISSUER_KIND },
+      },
+      {
+        path: 'admin/account-auxiliary-import/:companyId',
+        loadComponent: () =>
+          import('@modules/admin/consignee-import/consignee-import.component').then((m) => m.ConsigneeImportComponent),
+        resolve: { importData: consigneeImportResolver },
+        data: { breadcrumb: 'Importar auxiliares por cuenta', kind: ACCOUNT_AUXILIARY_KIND },
       },
     ],
   },

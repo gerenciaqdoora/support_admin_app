@@ -29,4 +29,13 @@ export class ImportWizardService {
   unmarkNotApplicable(companyId: number, stepCode: string) {
     return this.data(this._http.delete<ApiEnvelope<ImportWizardOverview>>(`${this.prefix(companyId)}/steps/${stepCode}/not-applicable`));
   }
+
+  /** Cierre manual de un paso repetible (auxiliares por cuenta). */
+  markFinished(companyId: number, stepCode: string) {
+    return this.data(this._http.put<ApiEnvelope<ImportWizardOverview>>(`${this.prefix(companyId)}/steps/${stepCode}/finished`, {}));
+  }
+
+  unmarkFinished(companyId: number, stepCode: string) {
+    return this.data(this._http.delete<ApiEnvelope<ImportWizardOverview>>(`${this.prefix(companyId)}/steps/${stepCode}/finished`));
+  }
 }

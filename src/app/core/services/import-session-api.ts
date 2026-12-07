@@ -110,6 +110,11 @@ export abstract class ImportSessionApi<TItem, TNormalized> {
     return this.data(this._http.get<ApiEnvelope<{ url: string; expires_at: string }>>(`${this.prefix(companyId)}/session/${sessionId}/backup`, { params }));
   }
 
+  /** Lo atiende la importación de auxiliares por cuenta: confirma el paso de verificación de la cuenta (o cancela la sesión). */
+  confirmAccountReview(companyId: number, sessionId: number, body: { action: string; code_space: string }) {
+    return this.data(this._http.put<ApiEnvelope<ConsigneeImportSession>>(`${this.prefix(companyId)}/session/${sessionId}/account-check`, body));
+  }
+
   /** Lo atienden las importaciones por rol (proveedores, empleados). */
   reassignMasterAccount(companyId: number, sessionId: number) {
     return this.data(this._http.put<ApiEnvelope<ConsigneeImportSession>>(`${this.prefix(companyId)}/session/${sessionId}/master-account`, {}));

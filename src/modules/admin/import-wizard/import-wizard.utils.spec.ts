@@ -6,7 +6,7 @@ import {
 
 const mk = (code: string, order: number, status: ImportStepStatus, blocked = false, dependsOn: string[] = []): ImportStep => ({
   code, order, title: `Paso ${code}`, description: '', status, depends_on: dependsOn,
-  blocked, blocked_reason: blocked ? 'Falta un paso previo.' : null, summary: null,
+  blocked, blocked_reason: blocked ? 'Falta un paso previo.' : null, summary: null, repeatable: false, accounts: [],
 });
 
 const DOCE: ImportStep[] = [
@@ -123,5 +123,18 @@ describe('import-wizard.utils', () => {
     expect(paginate(DOCE, 9, 10).pagination.page).toBe(1);
     expect(paginate(DOCE, -3, 10).pagination.page).toBe(0);
     expect(paginate([], 0, 10)).toEqual({ records: [], pagination: { length: 0, size: 10, page: 0, lastPage: 0, startIndex: 0, endIndex: 0 } });
+  });
+});
+
+describe('paso repetible de auxiliares por cuenta', () => {
+  it('enlaza a la pantalla de la importación', () => {
+    expect(stepLink('account_auxiliaries', 7)).toEqual(['/admin/account-auxiliary-import', 7]);
+  });
+
+  it('ofrece importar otra cuenta cuando el paso ya tiene actividad', () => {
+    expect(openLabel('pending', true)).toBe('Iniciar');
+    expect(openLabel('in_progress', true)).toBe('Importar otra cuenta');
+    expect(openLabel('completed', true)).toBe('Importar otra cuenta');
+    expect(openLabel('completed', false)).toBe('Volver a abrir');
   });
 });

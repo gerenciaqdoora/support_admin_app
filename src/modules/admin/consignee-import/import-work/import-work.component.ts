@@ -235,10 +235,11 @@ export class ImportWorkComponent {
 
   private confirmBulk(items: ImportItem[]): void {
     const sample = items.slice(0, 3).flatMap((r) => r.warnings.filter((w) => !w.verified).map((w) => `${w.original} → ${w.suggested}`));
+    const custom = this.kind.bulkVerifyConfirm?.(items);
     this._confirm.confirm({
-      title: '¿Verificar en bloque?',
-      message: `Se darán por correctas las sugerencias de ${items.length} filas. Ejemplos: ${sample.join(' · ')}`,
-      confirmText: 'Verificar',
+      title: custom?.title ?? '¿Verificar en bloque?',
+      message: custom?.message ?? `Se darán por correctas las sugerencias de ${items.length} filas. Ejemplos: ${sample.join(' · ')}`,
+      confirmText: custom?.confirmText ?? 'Verificar',
       tone: 'primary',
     }).subscribe((ok) => {
       if (!ok) return;

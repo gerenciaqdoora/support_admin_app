@@ -20,8 +20,9 @@ import { ConsigneeImportRouteData } from './consignee-import.resolver';
 import { POLL_MS, RunBase, chunkRows, finalizeBlockedReason, retryFailedMessage, totalOpen } from './consignee-import.utils';
 import { ImportWorkComponent } from './import-work/import-work.component';
 import { ImportProgressPanelComponent } from './import-progress/import-progress-panel.component';
+import { AccountReviewDecision, AccountReviewStepComponent } from '../account-auxiliary-import/account-review-step/account-review-step.component';
 
-type Stage = 'blocked' | 'upload' | 'uploading' | 'work' | 'processing' | 'closed';
+type Stage = 'blocked' | 'upload' | 'uploading' | 'verify' | 'work' | 'processing' | 'closed';
 
 /** Ejecución en curso o recién terminada: base para el avance y marcas de tiempo (null = sin ejecución). */
 interface RunState { base: RunBase; startedAt: number; finishedAt: number | null; }
@@ -30,7 +31,7 @@ interface RunState { base: RunBase; startedAt: number; finishedAt: number | null
 @Component({
   selector: 'app-consignee-import',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, ImportWorkComponent, SharedAlertComponent, FileDropzoneComponent, MasterAccountBarComponent, ImportProgressPanelComponent, RcvDefaultsPanelComponent],
+  imports: [RouterLink, AccountReviewStepComponent, ImportWorkComponent, SharedAlertComponent, FileDropzoneComponent, MasterAccountBarComponent, ImportProgressPanelComponent, RcvDefaultsPanelComponent],
   host: { class: 'block h-full overflow-hidden' },
   template: `
     <div class="h-full flex flex-col bg-[#f8fafc] text-slate-800 overflow-hidden font-sans">
@@ -61,12 +62,12 @@ interface RunState { base: RunBase; startedAt: number; finishedAt: number | null
               </button>
             </div>
             @if (stage() === 'work') {
-              <button (click)="execute()" [disabled]="!(s.counts.ready ?? 0) || busy() || !!warning()" [attr.title]="warning() ? 'Resuelva la diferencia de cuenta maestra para ejecutar' : null" class="cursor-pointer disabled:cursor-not-allowed px-4 py-2 rounded-xl bg-blue-600 text-white font-black uppercase disabled:opacity-40">
               @if ((s.counts.failed ?? 0) > 0) {
                 <button (click)="retryFailed()" [disabled]="busy()" class="cursor-pointer disabled:cursor-not-allowed px-4 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-800 font-black uppercase disabled:opacity-40">
                   Reintentar fallidas ({{ s.counts.failed }})
                 </button>
               }
+              <button (click)="execute()" [disabled]="!(s.counts.ready ?? 0) || busy() || !!warning()" [attr.title]="warning() ? 'Resuelva la diferencia de cuenta maestra para ejecutar' : null" class="cursor-pointer disabled:cursor-not-allowed px-4 py-2 rounded-xl bg-blue-600 text-white font-black uppercase disabled:opacity-40">
                 Ejecutar ({{ s.counts.ready ?? 0 }})
               </button>
               <button (click)="finalize()" [disabled]="!!finalizeBlocked() || busy()" [attr.title]="finalizeBlocked()"
@@ -156,6 +157,11 @@ interface RunState { base: RunBase; startedAt: number; finishedAt: number | null
               </div>
             </div>
           }
+          @case ('verify') {
+            @if (session()?.account_review; as review) {
+              <app-account-review-step [review]="review" [busy]="busy()" (decided)="confirmAccountReview($event)" />
+            }
+          }
           @case ('processing') {
             @if (run(); as r) {
               <app-import-progress-panel [counts]="session()?.counts ?? {}" [base]="r.base" [startedAt]="r.startedAt"
@@ -233,6 +239,7 @@ export class ConsigneeImportComponent implements OnDestroy {
     if (!s) return 'upload';
     if (s.status === 'processing') return 'processing';
     if (['completed', 'aborted', 'error'].includes(s.status)) return 'closed';
+    if (this.kind.accountReviewStep && s.account_review && !s.account_review.decision.confirmed) return 'verify';
     return 'work';
   });
 
@@ -506,6 +513,18 @@ export class ConsigneeImportComponent implements OnDestroy {
         next: (session) => { this.session.set(session); this._notification.success('Cuenta maestra reasignada.'); },
         error: (err) => this._notification.error(err?.error?.message ?? 'No se pudo reasignar la cuenta maestra.'),
       });
+    });
+  }
+
+  /** Paso intermedio: registra la decisión de Soporte (o cancela la sesión) y pasa a revisar las filas. */
+  confirmAccountReview(decision: AccountReviewDecision): void {
+    const s = this.session();
+    if (!s) return;
+    if (decision.action === 'cancel') { this.abort(); return; }
+    this.busy.set(true);
+    this._api.confirmAccountReview(this.companyId, s.id, { action: decision.action, code_space: decision.codeSpace }).pipe(finalize(() => this.busy.set(false))).subscribe({
+      next: (session) => { this.session.set(session); this._notification.success('Cuenta verificada. Revise las filas antes de ejecutar.'); },
+      error: (err) => this._notification.error(err?.error?.message ?? 'No se pudo confirmar la verificación de la cuenta.'),
     });
   }
 

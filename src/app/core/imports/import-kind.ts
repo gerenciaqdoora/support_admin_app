@@ -2,9 +2,10 @@ import { ProviderToken } from '@angular/core';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { ConsigneeImportItem, ParsedSigadFile } from '../models/consignee-import.model';
 import { SupplierImportItem } from '../models/supplier-import.model';
+import { AccountAuxiliaryItem } from '../models/account-auxiliary-import.model';
 import { ImportSessionApi } from '../services/import-session-api';
 
-export type ImportItem = ConsigneeImportItem | SupplierImportItem;
+export type ImportItem = ConsigneeImportItem | SupplierImportItem | AccountAuxiliaryItem;
 
 /** Una columna de la tabla de trabajo: encabezado, ancho y valor de la fila. */
 export interface ImportColumn {
@@ -61,4 +62,8 @@ export interface ImportKind {
   extraMasterAccounts?: { categoryCode: string; path: string; hint: string; missingNote: string }[];
   /** Si existe, la pantalla ofrece las cuentas RCV por defecto de esa naturaleza (proveedores: compra). */
   rcvDefaultsOperation?: 'purchase' | 'sale';
+  /** Si es true, antes de trabajar las filas la pantalla muestra el paso de verificación de la cuenta (auxiliares por cuenta). */
+  accountReviewStep?: boolean;
+  /** Texto de la confirmación de «verificar todo» cuando la advertencia no es una sugerencia original → sugerida (auxiliares por cuenta). */
+  bulkVerifyConfirm?: (items: ImportItem[]) => { title: string; message: string; confirmText: string };
 }

@@ -4,6 +4,8 @@ Todos los cambios notables de este proyecto serán documentados en este archivo.
 
 ---
 
+- [2026-12-07] feat(importaciones): pantalla de importación de auxiliares por cuenta con lector del archivo SIGAD, paso de verificación de la cuenta y el nuevo paso en el asistente de importaciones
+
 - [2026-12-07] feat(importaciones): reintento masivo de filas fallidas, omitir en bloque las filas del filtro activo y finalizar la sesión desde la pantalla común, con sondeo de avance que sobrevive a errores transitorios de red
 
 - [2026-11-16] feat(importaciones): cuentas RCV por defecto (venta y compra) en la importación de consignatarios y proveedores, y cuentas maestras adicionales (IVA Débito, IVA Crédito y Retención 2ª Categoría) con verificación, asociación a IVA GENERAL y asignación desde el plan de la empresa

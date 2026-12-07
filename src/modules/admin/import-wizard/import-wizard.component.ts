@@ -126,7 +126,27 @@ const FILTERS: { key: StepFilter; label: string }[] = [
                         @if (bucketOf(step) === 'blocked') {
                           <p class="mt-2 text-[10px] font-black text-amber-700">{{ step.blocked_reason }} @if (deps(step)) { Depende de: {{ deps(step) }}. }</p>
                         }
+                        @if (step.repeatable && step.accounts.length) {
+                          <div class="mt-3">
+                            <p class="text-[10px] font-black uppercase tracking-widest text-slate-600">Cuentas importadas ({{ step.accounts.length }})</p>
+                            <ul class="mt-1 grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1">
+                              @for (a of step.accounts; track a.node_type + a.account_id) {
+                                <li class="flex items-baseline justify-between gap-3 text-[11px] text-slate-700">
+                                  <span class="min-w-0 truncate"><span class="font-mono font-bold">{{ a.code }}</span> · {{ a.name }}</span>
+                                  <span class="shrink-0 font-bold text-slate-600">{{ a.imported }} importados</span>
+                                </li>
+                              }
+                            </ul>
+                          </div>
+                        }
                         <div class="mt-2">
+                          @if (step.repeatable && step.status === 'in_progress') {
+                            <button type="button" (click)="markFinished(step)" [disabled]="busy()"
+                              class="mr-4 text-[10px] font-black uppercase tracking-widest text-slate-500 hover:text-slate-800 hover:underline cursor-pointer disabled:opacity-40">Marcar como terminado</button>
+                          } @else if (step.repeatable && step.status === 'completed') {
+                            <button type="button" (click)="unmarkFinished(step)" [disabled]="busy()"
+                              class="mr-4 text-[10px] font-black uppercase tracking-widest text-slate-500 hover:text-slate-800 hover:underline cursor-pointer disabled:opacity-40">Reabrir</button>
+                          }
                           @if (step.status === 'pending') {
                             <button type="button" (click)="markNotApplicable(step)" [disabled]="busy()"
                               class="text-[10px] font-black uppercase tracking-widest text-slate-500 hover:text-slate-800 hover:underline cursor-pointer disabled:opacity-40">Marcar como no aplica</button>
@@ -239,7 +259,7 @@ export class ImportWizardComponent implements OnDestroy {
   bucketChip(step: ImportStep): string { return bucketClass(stepBucket(step)); }
   summary(step: ImportStep): string { return summaryText(step); }
   deps(step: ImportStep): string { return dependencyTitles(step, this.steps()).join(', '); }
-  openText(step: ImportStep): string { return openLabel(step.status); }
+  openText(step: ImportStep): string { return openLabel(step.status, step.repeatable); }
   link(step: ImportStep): (string | number)[] | null { return stepLink(step.code, this.companyId); }
   isOpen(code: string): boolean { return this.expanded() === code; }
   setFilter(key: StepFilter): void { this.filter.set(key); this.page.set(0); }
@@ -259,6 +279,14 @@ export class ImportWizardComponent implements OnDestroy {
 
   unmark(step: ImportStep): void {
     this.apply(this._api.unmarkNotApplicable(this.companyId, step.code), 'Se quitó la marca de no aplica.');
+  }
+
+  markFinished(step: ImportStep): void {
+    this.apply(this._api.markFinished(this.companyId, step.code), 'Paso marcado como terminado.');
+  }
+
+  unmarkFinished(step: ImportStep): void {
+    this.apply(this._api.unmarkFinished(this.companyId, step.code), 'Se reabrió el paso.');
   }
 
   private apply(request: Observable<ImportWizardOverview>, message: string): void {

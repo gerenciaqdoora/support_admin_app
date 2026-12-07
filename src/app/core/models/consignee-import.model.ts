@@ -38,6 +38,8 @@ export interface ConsigneeImportSession {
   has_backup: { original: boolean; snapshot: boolean };
   /** Solo lo trae la importación de proveedores: cuenta maestra frente a la cuenta mayor del archivo. */
   account_check?: AccountCheck;
+  /** Solo la importación de auxiliares por cuenta: verificación de la cuenta frente al archivo (paso intermedio). */
+  account_review?: import('./account-auxiliary-import.model').AccountReview | null;
 }
 
 export interface ConsigneeImportRequirements {
@@ -51,8 +53,6 @@ export interface ConsigneeImportRequirements {
 
 export interface ConsigneeImportProgress { status: ImportSessionStatus; total: number; counts: Partial<Record<ImportItemStatus, number>>; }
 
-export interface Pagination { length: number; size: number; page: number; lastPage: number; startIndex: number; endIndex: number; }
-export interface Paginated<T> { records: T[]; pagination: Pagination; }
 /** Resultado del reintento masivo de filas fallidas. */
 export interface RetryFailedResult { retried: number; ready: number; still_blocked: number; }
 
@@ -62,11 +62,17 @@ export interface SkipItemsResult { skipped: number; }
 /** Resultado de finalizar la sesión (cierre completed). */
 export interface FinalizeResult { status: ImportSessionStatus; counts: Partial<Record<ImportItemStatus, number>>; }
 
+export interface Pagination { length: number; size: number; page: number; lastPage: number; startIndex: number; endIndex: number; }
+export interface Paginated<T> { records: T[]; pagination: Pagination; }
 
 export interface ImportItemFilters { status?: ImportItemStatus | null; issue?: string | null; search?: string | null; group_key?: string | null; page: number; size: number; }
 
 export interface ParsedSigadRow { row_number: number; columns: Record<string, string | null>; }
-export interface ParsedSigadFile { signature: string; headers: Record<string, string>; rows: ParsedSigadRow[]; errors: string[]; inactive: number; }
+export interface ParsedSigadFile {
+  signature: string; headers: Record<string, string>; rows: ParsedSigadRow[]; errors: string[]; inactive: number;
+  /** Solo los archivos por cuenta: la cuenta mayor de la celda «Cuenta Mayor:» y si el archivo trae columna Rut. */
+  account_code?: string; has_rut_column?: boolean;
+}
 
 export interface AnnexMunicipality { id: number; code: string; name: string; }
 

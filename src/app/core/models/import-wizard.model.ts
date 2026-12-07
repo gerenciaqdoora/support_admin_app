@@ -7,6 +7,11 @@ export interface ImportStepSummary {
   last_at: string | null;
 }
 
+export interface ImportStepAccount {
+  account_id: number; node_type: 'cuenta' | 'subcuenta'; code: string; name: string;
+  imported: number; status: string; last_at: string | null;
+}
+
 export interface ImportStep {
   code: string;
   order: number;
@@ -17,6 +22,10 @@ export interface ImportStep {
   blocked: boolean;
   blocked_reason: string | null;
   summary: ImportStepSummary | null;
+  /** Un paso repetible se importa archivo por archivo (auxiliares por cuenta) y se cierra a mano. */
+  repeatable: boolean;
+  /** Solo los pasos repetibles: cuentas con sesiones de importación. */
+  accounts: ImportStepAccount[];
 }
 
 export interface ImportWizardProgress {

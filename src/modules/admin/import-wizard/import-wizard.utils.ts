@@ -22,11 +22,15 @@ const STEP_ROUTES: Record<string, (companyId: number) => (string | number)[]> = 
   providers: (companyId) => ['/admin/supplier-import', companyId],
   employees: (companyId) => ['/admin/employee-import', companyId],
   issuers: (companyId) => ['/admin/issuer-import', companyId],
+  account_auxiliaries: (companyId) => ['/admin/account-auxiliary-import', companyId],
 };
 
 export function statusLabel(status: ImportStepStatus): string { return LABELS[status]; }
 export function statusClass(status: ImportStepStatus): string { return CLASSES[status]; }
-export function openLabel(status: ImportStepStatus): string { return OPEN_LABELS[status]; }
+/** En un paso repetible, con actividad se importa otra cuenta (no se «vuelve a abrir»). */
+export function openLabel(status: ImportStepStatus, repeatable = false): string {
+  return repeatable && (status === 'in_progress' || status === 'completed') ? 'Importar otra cuenta' : OPEN_LABELS[status];
+}
 
 export function stepLink(code: string, companyId: number): (string | number)[] | null {
   return STEP_ROUTES[code]?.(companyId) ?? null;
