@@ -17,12 +17,13 @@ import { RcvDefaultsPanelComponent } from '../supplier-import/rcv-defaults/rcv-d
 import { SharedAlertComponent } from '@shared/alert/alert.component';
 import { FileDropzoneComponent } from '@shared/file-dropzone/file-dropzone.component';
 import { ConsigneeImportRouteData } from './consignee-import.resolver';
-import { POLL_MS, RunBase, chunkRows, finalizeBlockedReason, retryFailedMessage, totalOpen } from './consignee-import.utils';
+import { POLL_MS, RunBase, chunkRows, finalizeRemainingText, retryFailedMessage, totalOpen } from './consignee-import.utils';
 import { ImportWorkComponent } from './import-work/import-work.component';
+import { ImportHistoryComponent } from './import-history/import-history.component';
 import { ImportProgressPanelComponent } from './import-progress/import-progress-panel.component';
 import { AccountReviewDecision, AccountReviewStepComponent } from '../account-auxiliary-import/account-review-step/account-review-step.component';
 
-type Stage = 'blocked' | 'upload' | 'uploading' | 'verify' | 'work' | 'processing' | 'closed';
+type Stage = 'blocked' | 'upload' | 'uploading' | 'verify' | 'work' | 'processing' | 'paused' | 'closed';
 
 /** Ejecución en curso o recién terminada: base para el avance y marcas de tiempo (null = sin ejecución). */
 interface RunState { base: RunBase; startedAt: number; finishedAt: number | null; }
@@ -31,7 +32,7 @@ interface RunState { base: RunBase; startedAt: number; finishedAt: number | null
 @Component({
   selector: 'app-consignee-import',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, AccountReviewStepComponent, ImportWorkComponent, SharedAlertComponent, FileDropzoneComponent, MasterAccountBarComponent, ImportProgressPanelComponent, RcvDefaultsPanelComponent],
+  imports: [RouterLink, AccountReviewStepComponent, ImportWorkComponent, ImportHistoryComponent, SharedAlertComponent, FileDropzoneComponent, MasterAccountBarComponent, ImportProgressPanelComponent, RcvDefaultsPanelComponent],
   host: { class: 'block h-full overflow-hidden' },
   template: `
     <div class="h-full flex flex-col bg-[#f8fafc] text-slate-800 overflow-hidden font-sans">
@@ -70,11 +71,13 @@ interface RunState { base: RunBase; startedAt: number; finishedAt: number | null
               <button (click)="execute()" [disabled]="!(s.counts.ready ?? 0) || busy() || !!warning()" [attr.title]="warning() ? 'Resuelva la diferencia de cuenta maestra para ejecutar' : null" class="cursor-pointer disabled:cursor-not-allowed px-4 py-2 rounded-xl bg-blue-600 text-white font-black uppercase disabled:opacity-40">
                 Ejecutar ({{ s.counts.ready ?? 0 }})
               </button>
-              <button (click)="finalize()" [disabled]="!!finalizeBlocked() || busy()" [attr.title]="finalizeBlocked()"
+              <button (click)="finalize()" [disabled]="busy()" title="Pausa la sesión: las filas sin importar quedan guardadas para retomarlas"
                 class="cursor-pointer disabled:cursor-not-allowed px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 font-black uppercase disabled:opacity-40">
                 Finalizar sesión
               </button>
-              <button (click)="abort()" [disabled]="busy()" class="cursor-pointer disabled:cursor-not-allowed px-4 py-2 rounded-xl border border-slate-200 font-black uppercase">Cancelar sesión</button>
+              @if (s.can_cancel) {
+                <button (click)="abort()" [disabled]="busy()" class="cursor-pointer disabled:cursor-not-allowed px-4 py-2 rounded-xl border border-slate-200 font-black uppercase">Cancelar sesión</button>
+              }
             }
           </div>
         }
@@ -169,14 +172,35 @@ interface RunState { base: RunBase; startedAt: number; finishedAt: number | null
                 [pluralLabel]="kind.memberLabelPlural ?? 'filas'" (continued)="run.set(null)"></app-import-progress-panel>
             }
           }
+          @case ('paused') {
+            <div class="max-w-3xl mx-auto bg-white rounded-2xl border border-amber-200 p-8 space-y-4 text-sm" role="status">
+              <p class="font-black uppercase text-amber-800">Sesión finalizada · {{ session()?.pending_rows ?? 0 }} filas por retomar</p>
+              <p class="text-slate-700">Importadas: {{ session()?.imported_total ?? 0 }}. Las filas sin importar siguen guardadas. Reanude la sesión para trabajarlas; no se pueden adjuntar archivos nuevos.</p>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" (click)="resumePaused()" [disabled]="busy()" class="cursor-pointer disabled:cursor-not-allowed px-4 py-2 rounded-xl bg-blue-600 text-white font-black uppercase disabled:opacity-40">Reanudar sesión</button>
+                @if (session()?.can_cancel) {
+                  <button type="button" (click)="abort()" [disabled]="busy()" class="cursor-pointer disabled:cursor-not-allowed px-4 py-2 rounded-xl border border-slate-200 font-black uppercase">Cancelar sesión</button>
+                }
+                @if (kind.accountReviewStep) {
+                  <button type="button" (click)="startOver()" class="cursor-pointer px-4 py-2 rounded-xl border border-slate-300 font-black uppercase">Importar otra cuenta</button>
+                }
+              </div>
+            </div>
+            <app-import-history class="block max-w-5xl mx-auto mt-6" [companyId]="companyId" [session]="session()!" />
+          }
           @case ('closed') {
             <div class="max-w-xl mx-auto bg-white rounded-2xl border p-8 space-y-3 text-sm">
               <p class="font-black uppercase">Sesión cerrada ({{ session()?.status }})</p>
               <p>Importadas: {{ session()?.counts?.imported ?? 0 }} · Omitidas: {{ session()?.counts?.skipped ?? 0 }}</p>
               <button (click)="download('original')" class="cursor-pointer disabled:cursor-not-allowed px-4 py-2 rounded-xl border font-bold">Descargar archivo original</button>
               <button (click)="download('snapshot')" [disabled]="!session()?.has_backup?.snapshot" class="ml-2 px-4 py-2 rounded-xl border font-bold">Descargar registro de la sesión</button>
-              <button (click)="startOver()" class="ml-2 px-4 py-2 rounded-xl bg-blue-600 text-white font-bold">Nueva importación</button>
+              @if (session()?.status === 'aborted' || kind.accountReviewStep) {
+                <button (click)="startOver()" class="ml-2 px-4 py-2 rounded-xl bg-blue-600 text-white font-bold">Nueva importación</button>
+              }
             </div>
+            @if (session()?.has_imports) {
+              <app-import-history class="block max-w-5xl mx-auto mt-6" [companyId]="companyId" [session]="session()!" />
+            }
           }
         }
       </div>
@@ -212,9 +236,6 @@ export class ConsigneeImportComponent implements OnDestroy {
   /** Texto del loader a pantalla completa mientras corre una acción corta (p. ej. cancelar). */
   readonly busyLabel = signal<string | null>(null);
   readonly sent = signal(0);
-  /** Por qué no se puede finalizar (null = se puede): solo sin filas pending/edited/ready/failed. */
-  readonly finalizeBlocked = computed(() => finalizeBlockedReason(this.session()?.counts ?? {}));
-
   readonly progress = computed(() => {
     const total = this.parsed()?.rows.length ?? 0;
     return total ? Math.min(100, Math.round((this.sent() / total) * 100)) : 0;
@@ -238,6 +259,7 @@ export class ConsigneeImportComponent implements OnDestroy {
     const s = this.session();
     if (!s) return 'upload';
     if (s.status === 'processing') return 'processing';
+    if (s.status === 'paused') return 'paused';
     if (['completed', 'aborted', 'error'].includes(s.status)) return 'closed';
     if (this.kind.accountReviewStep && s.account_review && !s.account_review.decision.confirmed) return 'verify';
     return 'work';
@@ -296,8 +318,11 @@ export class ConsigneeImportComponent implements OnDestroy {
     ).subscribe({
       next: (session) => { this.session.set(session); this._notification.success('Filas cargadas. Revise y corrija antes de ejecutar.'); },
       error: (err) => {
-        if (err?.status === 409 && !replace) { this.confirmReplace.set(true); return; }
-        this._notification.error(err?.error?.message ?? 'No se pudo crear la sesión de importación.');
+        const message: string = err?.error?.message ?? 'No se pudo crear la sesión de importación.';
+        // Solo una sesión abierta con filas trabajadas ofrece reemplazarla; si ya hay una finalizada o con importaciones, se retoma esa.
+        if (err?.status === 409 && !replace && message.includes('filas trabajadas')) { this.confirmReplace.set(true); return; }
+        this._notification.error(message);
+        if (err?.status === 409) this.refreshSession();
       },
     });
   }
@@ -308,27 +333,42 @@ export class ConsigneeImportComponent implements OnDestroy {
   }
 
   refreshSession(): void {
-    this._api.activeSession(this.companyId).pipe(takeUntilDestroyed(this._destroyRef))
-      .subscribe((s) => { if (s) this.session.set(s); });
+    const current = this.session();
+    const load = current ? this._api.session(this.companyId, current.id) : this._api.activeSession(this.companyId);
+    load.pipe(takeUntilDestroyed(this._destroyRef)).subscribe((s) => { if (s) this.session.set(s); });
   }
 
-  /** Cierra la sesión como completada (irreversible); solo si no quedan filas abiertas. */
+  /** Reanuda una sesión finalizada para trabajar sus filas pendientes y omitidas (no admite archivos nuevos). */
+  resumePaused(): void {
+    const s = this.session();
+    if (!s) return;
+    this.busy.set(true);
+    this._api.resume(this.companyId, s.id).pipe(finalize(() => this.busy.set(false))).subscribe({
+      next: (resumed) => { this.session.set(resumed); this._notification.success('Sesión reanudada.'); },
+      error: (err) => this._notification.error(err?.error?.message ?? 'No se pudo reanudar la sesión.'),
+    });
+  }
+
+  /** Finaliza la sesión: pausa reanudable si quedan filas sin importar (se conservan), completada si todo se importó. */
   finalize(): void {
     const s = this.session();
     if (!s) return;
+    const remaining = finalizeRemainingText(s.counts);
     this._confirm.confirm({
       title: '¿Finalizar la sesión?',
-      message: `Se cerrará la sesión con ${s.counts.imported ?? 0} filas importadas y ${s.counts.skipped ?? 0} omitidas, y se guardará su respaldo.`,
-      warning: 'Acción irreversible: la sesión no se puede reabrir.',
+      message: remaining
+        ? `Quedarán ${remaining} para retomar después. Lo importado se mantiene y el paso se da por resuelto.`
+        : `Se completará la sesión con ${s.counts.imported ?? 0} filas importadas y se guardará su respaldo.`,
+      warning: remaining ? 'Podrá reanudarla más tarde para trabajar esas filas. No se pueden adjuntar archivos nuevos.' : undefined,
       confirmText: 'Finalizar',
-      tone: 'danger',
+      tone: 'primary',
     }).subscribe((ok) => {
       if (!ok) return;
       this.busy.set(true);
       this._api.finalize(this.companyId, s.id).pipe(finalize(() => this.busy.set(false))).subscribe({
         next: (r) => {
-          this.session.update((cur) => (cur ? { ...cur, status: r.status, counts: r.counts } : cur));
-          this._notification.success('Sesión finalizada.');
+          this.session.update((cur) => (cur ? { ...cur, status: r.status, counts: r.counts, pending_rows: r.pending_rows, can_resume: r.status === 'paused', can_cancel: false } : cur));
+          this._notification.success(r.status === 'paused' ? 'Sesión finalizada. Puede reanudarla cuando quiera.' : 'Sesión completada.');
           this.afterProcessing();
         },
         error: (err) => this._notification.error(err?.error?.message ?? 'No se pudo finalizar la sesión.'),
@@ -368,7 +408,9 @@ export class ConsigneeImportComponent implements OnDestroy {
       message: pending > 0
         ? `Se importarán ${ready} filas listas. Quedan ${pending} sin procesar; podrá ejecutarlas después.`
         : `Se importarán ${ready} filas listas.`,
-      warning: this.kind.executeWarning,
+      warning: s.first_execution
+        ? `Al ejecutar, esta sesión queda como la definitiva de ${this.kind.title} para la empresa: no podrá adjuntar otro archivo y, cuando se importe la primera fila, tampoco podrá cancelarla. Solo podrá continuar trabajando sus filas.`
+        : this.kind.executeWarning,
       confirmText: 'Ejecutar',
       tone: 'primary',
     }).subscribe((ok) => {
@@ -416,13 +458,9 @@ export class ConsigneeImportComponent implements OnDestroy {
 
   /** Al terminar, la sesión sigue abierta (hay filas por trabajar) o quedó cerrada con su respaldo. */
   private afterProcessing(): void {
-    this._api.activeSession(this.companyId).subscribe((open) => {
-      if (open) {
-        this.session.set(open);
-      } else {
-        this.session.update((s) => (s ? { ...s, has_backup: { original: true, snapshot: true } } : s));
-      }
-    });
+    const id = this.session()?.id;
+    if (!id) return;
+    this._api.session(this.companyId, id).subscribe((current) => this.session.set(current));
   }
 
   /** Reasigna la cuenta maestra a la cuenta mayor del archivo, con el popup estándar (cambia configuración contable). */

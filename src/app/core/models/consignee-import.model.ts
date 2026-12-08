@@ -1,7 +1,7 @@
 import type { AccountCheck } from './supplier-import.model';
 
 export type ImportItemStatus = 'pending' | 'edited' | 'ready' | 'skipped' | 'imported' | 'failed';
-export type ImportSessionStatus = 'initialized' | 'in_progress' | 'processing' | 'completed' | 'aborted' | 'error';
+export type ImportSessionStatus = 'initialized' | 'in_progress' | 'processing' | 'paused' | 'completed' | 'aborted' | 'error';
 export type SkipReason = 'inactive' | 'already_consignee' | 'branch_discarded' | 'manual';
 
 export interface ImportIssue { code: string; field: string | null; message: string; }
@@ -36,6 +36,18 @@ export interface ConsigneeImportSession {
   created_at: string; user_name: string | null;
   counts: Partial<Record<ImportItemStatus, number>>; issues: Record<string, number>;
   has_backup: { original: boolean; snapshot: boolean };
+  /** Cuándo se finalizó por primera vez (pausa reanudable); no se borra al reanudar. */
+  finalized_at: string | null;
+  /** Importadas, incluidas las que la purga de 30 días ya borró de la base. */
+  imported_total: number;
+  /** Filas sin importar (pendientes, en revisión, listas, fallidas y omitidas): lo que queda por retomar. */
+  pending_rows: number;
+  has_imports: boolean;
+  /** Solo se cancela mientras no se haya importado ninguna fila. */
+  can_cancel: boolean;
+  can_resume: boolean;
+  /** Aún no se ejecutó nunca: la primera ejecución pide confirmar que la sesión queda definitiva. */
+  first_execution: boolean;
   /** Solo lo trae la importación de proveedores: cuenta maestra frente a la cuenta mayor del archivo. */
   account_check?: AccountCheck;
   /** Solo la importación de auxiliares por cuenta: verificación de la cuenta frente al archivo (paso intermedio). */
@@ -59,8 +71,8 @@ export interface RetryFailedResult { retried: number; ready: number; still_block
 /** Resultado de la omisión en bloque de filas. */
 export interface SkipItemsResult { skipped: number; }
 
-/** Resultado de finalizar la sesión (cierre completed). */
-export interface FinalizeResult { status: ImportSessionStatus; counts: Partial<Record<ImportItemStatus, number>>; }
+/** Resultado de finalizar la sesión: pausa reanudable (`paused`) si quedan filas sin importar, `completed` si todo se importó. */
+export interface FinalizeResult { status: ImportSessionStatus; counts: Partial<Record<ImportItemStatus, number>>; pending_rows: number; }
 
 export interface Pagination { length: number; size: number; page: number; lastPage: number; startIndex: number; endIndex: number; }
 export interface Paginated<T> { records: T[]; pagination: Pagination; }
@@ -79,3 +91,16 @@ export interface AnnexMunicipality { id: number; code: string; name: string; }
 /** Cuenta mayor del plan que puede ser la maestra Cliente Nacional. */
 export interface MasterAccountOption { account_id: number; type: 'cuenta' | 'subcuenta'; code: string; name: string; }
 export interface MasterAccountOptions { accounts: MasterAccountOption[]; members_on_current_master: number; }
+
+/** Respaldo versionado en S3 de una sesión: el original y una fotografía por finalización, cierre o purga. */
+export interface ImportBackup {
+  id: number; kind: 'original' | 'snapshot';
+  reason: 'opened' | 'finalized' | 'completed' | 'aborted' | 'auto_paused' | 'purge';
+  rows_count: number; imported_count: number; created_at: string; created_by: string | null;
+}
+
+export interface ImportHistoryRow {
+  row_number: number;
+  original: Record<string, unknown> | null; normalized: Record<string, unknown> | null; result: Record<string, unknown> | null;
+}
+export interface ImportHistoryPage extends Paginated<ImportHistoryRow> { backup_id: number | null; }

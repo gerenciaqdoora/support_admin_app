@@ -63,14 +63,19 @@ export function retryFailedMessage(r: RetryFailedResult): string {
     : `${r.ready} filas listas para ejecutar; ${r.still_blocked} requieren revisión.`;
 }
 
-/** Texto de por qué no se puede finalizar (null = se puede): quedan filas por ejecutar, corregir u omitir. */
-export function finalizeBlockedReason(counts: Partial<Record<ImportItemStatus, number>>): string | null {
-  if (totalOpen(counts) === 0) return null;
+/** Lo que queda para retomar al finalizar la sesión, en texto (vacío = todo importado). */
+export function finalizeRemainingText(counts: Partial<Record<ImportItemStatus, number>>): string {
   const parts: [number, string][] = [
-    [counts.pending ?? 0, 'pendientes'], [counts.edited ?? 0, 'en revisión'], [counts.ready ?? 0, 'listas'], [counts.failed ?? 0, 'fallidas'],
+    [counts.pending ?? 0, 'pendientes'], [counts.edited ?? 0, 'en revisión'], [counts.ready ?? 0, 'listas'],
+    [counts.failed ?? 0, 'fallidas'], [counts.skipped ?? 0, 'omitidas'],
   ];
 
-  return `Quedan ${parts.filter(([n]) => n > 0).map(([n, label]) => `${n} ${label}`).join(', ')}. Ejecútelas u omítalas para finalizar.`;
+  return parts.filter(([n]) => n > 0).map(([n, label]) => `${n} ${label}`).join(', ');
+}
+
+/** Filas de la sesión que no están importadas. */
+export function pendingRowsCount(counts: Partial<Record<ImportItemStatus, number>>): number {
+  return Object.entries(counts).filter(([status]) => status !== 'imported').reduce((sum, [, n]) => sum + (n ?? 0), 0);
 }
 
 export function skipConfirmMessage(total: number, issueLabel: string | null): string {

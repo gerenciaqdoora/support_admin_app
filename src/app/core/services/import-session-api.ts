@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import {
-  ConsigneeImportProgress, ConsigneeImportSession, ImportItemFilters, MasterAccountOptions, Paginated, ParsedSigadFile, ParsedSigadRow, RetryFailedResult, FinalizeResult, SkipItemsResult, ImportItemStatus,
+  ConsigneeImportProgress, ConsigneeImportSession, ImportBackup, ImportHistoryPage, ImportItemFilters, MasterAccountOptions, Paginated, ParsedSigadFile, ParsedSigadRow, RetryFailedResult, FinalizeResult, SkipItemsResult, ImportItemStatus,
 } from '../models/consignee-import.model';
 
 export interface ApiEnvelope<T> { data: T; message: string; }
@@ -93,9 +93,25 @@ export abstract class ImportSessionApi<TItem, TNormalized> {
     return this.data(this._http.post<ApiEnvelope<SkipItemsResult>>(`${this.prefix(companyId)}/session/${sessionId}/items/skip`, body));
   }
 
-  /** Cierra la sesión como completada; exige que no queden filas pending/edited/ready/failed. */
+  /** Finaliza la sesión: pausa reanudable si quedan filas sin importar, completada si todo se importó. */
   finalize(companyId: number, sessionId: number) {
     return this.data(this._http.post<ApiEnvelope<FinalizeResult>>(`${this.prefix(companyId)}/session/${sessionId}/finalize`, {}));
+  }
+
+  /** Una sesión por id (paso por cuenta: abrir la de una cuenta ya finalizada). */
+  session(companyId: number, sessionId: number) { return this.data(this._http.get<ApiEnvelope<ConsigneeImportSession>>(`${this.prefix(companyId)}/session/${sessionId}`)); }
+
+  /** Reanuda una sesión finalizada para trabajar sus filas pendientes y omitidas (no admite archivos nuevos). */
+  resume(companyId: number, sessionId: number) { return this.data(this._http.post<ApiEnvelope<ConsigneeImportSession>>(`${this.prefix(companyId)}/session/${sessionId}/resume`, {})); }
+
+  backups(companyId: number, sessionId: number) { return this.data(this._http.get<ApiEnvelope<ImportBackup[]>>(`${this.prefix(companyId)}/session/${sessionId}/backups`)); }
+
+  /** Visor de solo lectura de las filas importadas de un respaldo (por defecto el último que las contiene). */
+  history(companyId: number, sessionId: number, query: { backupId?: number | null; search?: string; page: number; size: number }) {
+    let params = new HttpParams().set('page', query.page).set('size', query.size);
+    if (query.backupId) params = params.set('backup_id', query.backupId);
+    if (query.search) params = params.set('search', query.search);
+    return this.data(this._http.get<ApiEnvelope<ImportHistoryPage>>(`${this.prefix(companyId)}/session/${sessionId}/history`, { params }));
   }
 
   skipItem(companyId: number, itemId: number) { return this.data(this._http.post<ApiEnvelope<TItem>>(`${this.prefix(companyId)}/items/${itemId}/skip`, {})); }
@@ -105,8 +121,9 @@ export abstract class ImportSessionApi<TItem, TNormalized> {
   progress(companyId: number, sessionId: number) { return this.data(this._http.get<ApiEnvelope<ConsigneeImportProgress>>(`${this.prefix(companyId)}/session/${sessionId}/progress`)); }
   abort(companyId: number, sessionId: number) { return this._http.delete<ApiEnvelope<unknown>>(`${this.prefix(companyId)}/session/${sessionId}`); }
 
-  backupUrl(companyId: number, sessionId: number, file: 'original' | 'snapshot') {
-    const params = new HttpParams().set('file', file);
+  backupUrl(companyId: number, sessionId: number, file: 'original' | 'snapshot', backupId?: number) {
+    let params = new HttpParams().set('file', file);
+    if (backupId) params = params.set('backup_id', backupId);
     return this.data(this._http.get<ApiEnvelope<{ url: string; expires_at: string }>>(`${this.prefix(companyId)}/session/${sessionId}/backup`, { params }));
   }
 

@@ -5,11 +5,15 @@ export interface ImportStepSummary {
   /** Fallidas en la última ejecución de la última sesión. */
   failed: number;
   last_at: string | null;
+  /** Filas de la sesión que aún no se importaron: lo que queda por retomar tras finalizar. */
+  pending_rows: number;
 }
 
 export interface ImportStepAccount {
   account_id: number; node_type: 'cuenta' | 'subcuenta'; code: string; name: string;
   imported: number; status: string; last_at: string | null;
+  /** Sesión de la cuenta (una por cuenta) y sus filas por retomar. */
+  session_id: number; pending_rows: number;
 }
 
 export interface ImportStep {

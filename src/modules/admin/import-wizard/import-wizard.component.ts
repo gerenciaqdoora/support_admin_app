@@ -133,7 +133,13 @@ const FILTERS: { key: StepFilter; label: string }[] = [
                               @for (a of step.accounts; track a.node_type + a.account_id) {
                                 <li class="flex items-baseline justify-between gap-3 text-[11px] text-slate-700">
                                   <span class="min-w-0 truncate"><span class="font-mono font-bold">{{ a.code }}</span> · {{ a.name }}</span>
-                                  <span class="shrink-0 font-bold text-slate-600">{{ a.imported }} importados</span>
+                                  <span class="shrink-0 flex items-baseline gap-2 font-bold text-slate-600">
+                                    {{ a.imported }} importados
+                                    @if (a.pending_rows > 0 && link(step); as l) {
+                                      <a [routerLink]="l" [queryParams]="{ session: a.session_id }"
+                                        class="text-blue-700 underline hover:text-blue-900 focus-visible:outline-2 focus-visible:outline-blue-600">Retomar ({{ a.pending_rows }})</a>
+                                    }
+                                  </span>
                                 </li>
                               }
                             </ul>

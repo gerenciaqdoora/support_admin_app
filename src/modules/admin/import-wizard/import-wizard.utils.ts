@@ -98,7 +98,12 @@ export function summaryText(step: ImportStep): string {
   const s = step.summary;
   if (!s) return '—';
 
-  return s.failed > 0 ? `${s.imported} importadas · ${s.failed} fallidas` : `${s.imported} importadas`;
+  const parts = [`${s.imported} importadas`];
+  if (s.failed > 0) parts.push(`${s.failed} fallidas`);
+  // Una sesión finalizada conserva sus filas sin importar: se pueden retomar reanudándola.
+  if (s.pending_rows > 0) parts.push(`${s.pending_rows} por retomar`);
+
+  return parts.join(' · ');
 }
 
 export function segmentWidth(count: number, total: number): number {

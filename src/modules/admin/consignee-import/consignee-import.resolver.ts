@@ -17,7 +17,11 @@ export const consigneeImportResolver: ResolveFn<ConsigneeImportRouteData> = (rou
   const kind = route.data['kind'] as ImportKind;
   const api = inject(kind.api);
 
-  return forkJoin({ requirements: api.requirements(companyId), session: api.activeSession(companyId) }).pipe(
+  // Auxiliares por cuenta: el asistente abre la sesión finalizada de una cuenta con `?session=ID`.
+  const sessionId = Number(route.queryParamMap.get('session'));
+  const session$ = sessionId ? api.session(companyId, sessionId) : api.activeSession(companyId);
+
+  return forkJoin({ requirements: api.requirements(companyId), session: session$ }).pipe(
     map((r) => ({ companyId, ...r })),
     catchError(() => of({
       companyId,
