@@ -11,8 +11,9 @@ const REASON_LABELS: Record<ImportBackup['reason'], string> = {
   finalized: 'Finalización',
   completed: 'Cierre completo',
   aborted: 'Cancelación',
-  auto_paused: 'Pausa automática (30 días sin actividad)',
+  auto_paused: 'Pausa por inactividad',
   purge: 'Antes de la purga de 30 días',
+  closed_manual: 'Cierre definitivo',
 };
 
 const PAGE_SIZE = 25;
@@ -44,18 +45,22 @@ const SEARCH_DEBOUNCE_MS = 300;
                   @if (b.created_by) { · {{ b.created_by }} }
                 </p>
               </div>
-              <div class="flex gap-2">
-                @if (b.kind === 'snapshot' && b.imported_count > 0) {
-                  <button type="button" (click)="view(b)" [attr.aria-pressed]="selected()?.id === b.id"
+              @if (b.superseded || b.deleted) {
+                <span class="text-xs font-bold text-slate-600">{{ b.deleted && !b.superseded ? 'Eliminado' : 'Reemplazado por uno más reciente' }}</span>
+              } @else {
+                <div class="flex gap-2">
+                  @if (b.kind === 'snapshot' && b.imported_count > 0) {
+                    <button type="button" (click)="view(b)" [attr.aria-pressed]="selected()?.id === b.id"
+                      class="cursor-pointer px-3 py-1.5 rounded-lg border border-slate-300 font-bold hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-blue-600">
+                      Ver filas importadas
+                    </button>
+                  }
+                  <button type="button" (click)="download(b)" [attr.aria-label]="'Descargar ' + label(b)"
                     class="cursor-pointer px-3 py-1.5 rounded-lg border border-slate-300 font-bold hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-blue-600">
-                    Ver filas importadas
+                    Descargar
                   </button>
-                }
-                <button type="button" (click)="download(b)" [attr.aria-label]="'Descargar ' + label(b)"
-                  class="cursor-pointer px-3 py-1.5 rounded-lg border border-slate-300 font-bold hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-blue-600">
-                  Descargar
-                </button>
-              </div>
+                </div>
+              }
             </li>
           }
         </ul>
@@ -70,13 +75,14 @@ const SEARCH_DEBOUNCE_MS = 300;
               class="w-64 rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-blue-600" />
           </div>
 
-          @if (loadingRows()) {
-            <p class="text-sm text-slate-600" role="status">Cargando filas…</p>
-          } @else if (rowsError(); as error) {
+          @if (rowsError(); as error) {
             <p class="text-sm text-red-700" role="alert">{{ error }}</p>
+          } @else if (!page() && loadingRows()) {
+            <p class="text-sm text-slate-600" role="status">Cargando filas…</p>
           } @else if (!page()?.records?.length) {
             <p class="text-sm text-slate-600">No hay filas importadas que coincidan.</p>
           } @else {
+            <div [attr.aria-busy]="loadingRows()" [class.opacity-60]="loadingRows()" class="space-y-3 transition-opacity">
             <table class="w-full text-left text-xs">
               <caption class="sr-only">Filas importadas del respaldo seleccionado</caption>
               <thead>
@@ -102,6 +108,7 @@ const SEARCH_DEBOUNCE_MS = 300;
                 <button type="button" (click)="go(1)" [disabled]="page()!.pagination.page >= page()!.pagination.lastPage"
                   class="cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 px-3 py-1 rounded-lg border border-slate-300">Siguiente</button>
               </span>
+            </div>
             </div>
           }
         </div>

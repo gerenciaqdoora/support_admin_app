@@ -104,7 +104,12 @@ const FILTERS: { key: StepFilter; label: string }[] = [
                     <td class="px-6 py-1.5">
                       <span class="text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded border" [class]="bucketChip(step)">{{ bucketText(step) }}</span>
                     </td>
-                    <td class="px-6 py-1.5 hidden md:table-cell font-bold text-slate-700 text-[11px]">{{ summary(step) }}</td>
+                    <td class="px-6 py-1.5 hidden md:table-cell font-bold text-slate-700 text-[11px]">
+                      {{ summary(step) }}
+                      @if (step.summary?.review_due) {
+                        <span class="ml-2 px-2 py-0.5 rounded-lg bg-red-50 text-red-800 border border-red-200 text-[9px] font-black uppercase tracking-widest">Por revisar</span>
+                      }
+                    </td>
                     <td class="px-6 py-1.5 text-right">
                       @if (link(step); as l) {
                         @if (bucketOf(step) === 'blocked') {

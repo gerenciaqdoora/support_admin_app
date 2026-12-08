@@ -17,7 +17,7 @@ import { RcvDefaultsPanelComponent } from '../supplier-import/rcv-defaults/rcv-d
 import { SharedAlertComponent } from '@shared/alert/alert.component';
 import { FileDropzoneComponent } from '@shared/file-dropzone/file-dropzone.component';
 import { ConsigneeImportRouteData } from './consignee-import.resolver';
-import { POLL_MS, RunBase, chunkRows, finalizeRemainingText, retryFailedMessage, totalOpen } from './consignee-import.utils';
+import { POLL_MS, RunBase, chunkRows, cancelDiscardMessage, closeDiscardMessage, finalizeRemainingText, retryFailedMessage, reviewAlertText, totalOpen } from './consignee-import.utils';
 import { ImportWorkComponent } from './import-work/import-work.component';
 import { ImportHistoryComponent } from './import-history/import-history.component';
 import { ImportProgressPanelComponent } from './import-progress/import-progress-panel.component';
@@ -50,6 +50,7 @@ interface RunState { base: RunBase; startedAt: number; finishedAt: number | null
         </div>
         @if (session(); as s) {
           <div class="flex items-center gap-3 text-xs">
+            @if (s.status !== 'aborted') {
             <div class="flex items-center gap-3 pl-3 pr-2 py-1.5 rounded-xl border border-slate-200 bg-slate-50 max-w-sm">
               <span aria-hidden="true" class="w-8 h-8 shrink-0 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center text-[10px] font-black">XLS</span>
               <div class="min-w-0">
@@ -62,6 +63,7 @@ interface RunState { base: RunBase; startedAt: number; finishedAt: number | null
                 <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-4 h-4"><path d="M10 3a1 1 0 0 1 1 1v6.586l1.793-1.793a1 1 0 1 1 1.414 1.414l-3.5 3.5a1 1 0 0 1-1.414 0l-3.5-3.5a1 1 0 1 1 1.414-1.414L9 10.586V4a1 1 0 0 1 1-1Z"/><path d="M4 14a1 1 0 0 1 1 1v1h10v-1a1 1 0 1 1 2 0v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1a1 1 0 0 1 1-1Z"/></svg>
               </button>
             </div>
+            }
             @if (stage() === 'work') {
               @if ((s.counts.failed ?? 0) > 0) {
                 <button (click)="retryFailed()" [disabled]="busy()" class="cursor-pointer disabled:cursor-not-allowed px-4 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-800 font-black uppercase disabled:opacity-40">
@@ -113,9 +115,46 @@ interface RunState { base: RunBase; startedAt: number; finishedAt: number | null
         </div>
       }
 
-      @if (stage() === 'work') {
+      @if (stage() === 'work' || stage() === 'paused') {
         <app-shared-alert [name]="alertName" class="block px-8 pt-4 shrink-0 empty:hidden"></app-shared-alert>
-        <app-import-work class="flex-1 min-h-0" [companyId]="companyId" [session]="session()!" (changed)="refreshSession()" />
+        @if (stage() === 'paused') {
+          <section class="px-8 pt-4 shrink-0 space-y-3" aria-label="Sesión finalizada">
+            <div class="bg-white rounded-2xl border p-5 text-sm" [class]="session()?.review_due ? 'border-red-300' : 'border-amber-200'" role="status">
+              <p class="font-black uppercase" [class]="session()?.review_due ? 'text-red-800' : 'text-amber-800'">Sesión finalizada · {{ session()?.pending_rows ?? 0 }} filas por retomar</p>
+              @if (reviewText(); as text) {
+                <p class="mt-1 font-bold text-red-800">{{ text }}</p>
+              }
+              <p class="mt-1 text-slate-700">Importadas: {{ session()?.imported_total ?? 0 }}. Reanude la sesión para trabajar las filas; no se pueden adjuntar archivos nuevos.</p>
+              <div class="mt-3 flex flex-wrap gap-2">
+                <button type="button" (click)="resumePaused()" [disabled]="busy()" class="cursor-pointer disabled:cursor-not-allowed px-4 py-2 rounded-xl bg-blue-600 text-white font-black uppercase disabled:opacity-40">Reanudar sesión</button>
+                @if (session()?.can_close) {
+                  <button type="button" (click)="closeDefinitively()" [disabled]="busy()" class="cursor-pointer disabled:cursor-not-allowed px-4 py-2 rounded-xl border border-red-300 text-red-800 font-black uppercase disabled:opacity-40">Cerrar definitivamente</button>
+                }
+                @if (session()?.can_cancel) {
+                  <button type="button" (click)="abort()" [disabled]="busy()" class="cursor-pointer disabled:cursor-not-allowed px-4 py-2 rounded-xl border border-slate-200 font-black uppercase">Cancelar sesión</button>
+                }
+                @if (kind.accountReviewStep) {
+                  <button type="button" (click)="startOver()" class="cursor-pointer px-4 py-2 rounded-xl border border-slate-300 font-black uppercase">Importar otra cuenta</button>
+                }
+              </div>
+            </div>
+            <div role="tablist" aria-label="Contenido de la sesión finalizada" class="flex gap-2">
+              <button type="button" role="tab" [attr.aria-selected]="pausedTab() === 'rows'" (click)="pausedTab.set('rows')"
+                class="cursor-pointer px-3 py-1.5 rounded-lg border text-[10px] font-black uppercase tracking-widest focus-visible:outline-2 focus-visible:outline-blue-600"
+                [class]="pausedTab() === 'rows' ? 'bg-blue-600 text-white border-blue-500' : 'bg-white text-slate-600 border-slate-300'">Filas por retomar</button>
+              <button type="button" role="tab" [attr.aria-selected]="pausedTab() === 'history'" (click)="pausedTab.set('history')"
+                class="cursor-pointer px-3 py-1.5 rounded-lg border text-[10px] font-black uppercase tracking-widest focus-visible:outline-2 focus-visible:outline-blue-600"
+                [class]="pausedTab() === 'history' ? 'bg-blue-600 text-white border-blue-500' : 'bg-white text-slate-600 border-slate-300'">Historial y respaldos</button>
+            </div>
+          </section>
+        }
+        @if (stage() === 'work' || pausedTab() === 'rows') {
+          <app-import-work class="flex-1 min-h-0" [companyId]="companyId" [session]="session()!" [readOnly]="stage() === 'paused'" (changed)="refreshSession()" />
+        } @else {
+          <div class="flex-1 overflow-auto p-8">
+            <app-import-history class="block max-w-5xl mx-auto" [companyId]="companyId" [session]="session()!" />
+          </div>
+        }
       } @else {
       <div class="flex-1 overflow-auto p-8">
         <app-shared-alert [name]="alertName" class="mb-6 block"></app-shared-alert>
@@ -172,28 +211,16 @@ interface RunState { base: RunBase; startedAt: number; finishedAt: number | null
                 [pluralLabel]="kind.memberLabelPlural ?? 'filas'" (continued)="run.set(null)"></app-import-progress-panel>
             }
           }
-          @case ('paused') {
-            <div class="max-w-3xl mx-auto bg-white rounded-2xl border border-amber-200 p-8 space-y-4 text-sm" role="status">
-              <p class="font-black uppercase text-amber-800">Sesión finalizada · {{ session()?.pending_rows ?? 0 }} filas por retomar</p>
-              <p class="text-slate-700">Importadas: {{ session()?.imported_total ?? 0 }}. Las filas sin importar siguen guardadas. Reanude la sesión para trabajarlas; no se pueden adjuntar archivos nuevos.</p>
-              <div class="flex flex-wrap gap-2">
-                <button type="button" (click)="resumePaused()" [disabled]="busy()" class="cursor-pointer disabled:cursor-not-allowed px-4 py-2 rounded-xl bg-blue-600 text-white font-black uppercase disabled:opacity-40">Reanudar sesión</button>
-                @if (session()?.can_cancel) {
-                  <button type="button" (click)="abort()" [disabled]="busy()" class="cursor-pointer disabled:cursor-not-allowed px-4 py-2 rounded-xl border border-slate-200 font-black uppercase">Cancelar sesión</button>
-                }
-                @if (kind.accountReviewStep) {
-                  <button type="button" (click)="startOver()" class="cursor-pointer px-4 py-2 rounded-xl border border-slate-300 font-black uppercase">Importar otra cuenta</button>
-                }
-              </div>
-            </div>
-            <app-import-history class="block max-w-5xl mx-auto mt-6" [companyId]="companyId" [session]="session()!" />
-          }
           @case ('closed') {
             <div class="max-w-xl mx-auto bg-white rounded-2xl border p-8 space-y-3 text-sm">
               <p class="font-black uppercase">Sesión cerrada ({{ session()?.status }})</p>
-              <p>Importadas: {{ session()?.counts?.imported ?? 0 }} · Omitidas: {{ session()?.counts?.skipped ?? 0 }}</p>
-              <button (click)="download('original')" class="cursor-pointer disabled:cursor-not-allowed px-4 py-2 rounded-xl border font-bold">Descargar archivo original</button>
-              <button (click)="download('snapshot')" [disabled]="!session()?.has_backup?.snapshot" class="ml-2 px-4 py-2 rounded-xl border font-bold">Descargar registro de la sesión</button>
+              @if (session()?.status === 'aborted') {
+                <p>Se eliminaron los archivos y filas de esta sesión.</p>
+              } @else {
+                <p>Importadas: {{ session()?.counts?.imported ?? 0 }} · Omitidas: {{ session()?.counts?.skipped ?? 0 }}</p>
+                <button (click)="download('original')" [disabled]="!session()?.has_backup?.original" class="cursor-pointer disabled:cursor-not-allowed px-4 py-2 rounded-xl border font-bold disabled:opacity-40">Descargar archivo original</button>
+                <button (click)="download('snapshot')" [disabled]="!session()?.has_backup?.snapshot" class="ml-2 cursor-pointer disabled:cursor-not-allowed px-4 py-2 rounded-xl border font-bold disabled:opacity-40">Descargar registro de la sesión</button>
+              }
               @if (session()?.status === 'aborted' || kind.accountReviewStep) {
                 <button (click)="startOver()" class="ml-2 px-4 py-2 rounded-xl bg-blue-600 text-white font-bold">Nueva importación</button>
               }
@@ -230,6 +257,14 @@ export class ConsigneeImportComponent implements OnDestroy {
   readonly parsed = signal<ParsedSigadFile | null>(null);
   readonly formatErrors = signal<string[]>([]);
   readonly confirmReplace = signal(false);
+  /** Pestaña de la sesión finalizada: sus filas por retomar o el historial de respaldos. */
+  readonly pausedTab = signal<'rows' | 'history'>('rows');
+  /** Alerta cuando la sesión pausada superó el plazo de revisión (no se borra nada sola). */
+  readonly reviewText = computed(() => {
+    const s = this.session();
+
+    return s?.review_due ? reviewAlertText(s.inactive_days ?? 0) : null;
+  });
   readonly busy = signal(false);
   /** Ejecución en curso (o terminada y aún sin «Continuar»): mantiene la etapa `processing` y alimenta el panel. */
   readonly run = signal<RunState | null>(null);
@@ -338,13 +373,33 @@ export class ConsigneeImportComponent implements OnDestroy {
     load.pipe(takeUntilDestroyed(this._destroyRef)).subscribe((s) => { if (s) this.session.set(s); });
   }
 
+  /** Salida definitiva de una pausada que ya importó filas: descarta lo pendiente (queda en el respaldo). */
+  closeDefinitively(): void {
+    const s = this.session();
+    if (!s) return;
+    this._confirm.confirm({
+      title: '¿Cerrar definitivamente la sesión?',
+      message: closeDiscardMessage(s.counts),
+      warning: 'Acción irreversible: la sesión no se podrá reanudar.',
+      confirmText: 'Cerrar definitivamente',
+      tone: 'danger',
+    }).subscribe((ok) => {
+      if (!ok) return;
+      this.busy.set(true);
+      this._api.closeDefinitively(this.companyId, s.id).pipe(finalize(() => this.busy.set(false))).subscribe({
+        next: (closed) => { this.session.set(closed); this._notification.success('Sesión cerrada definitivamente.'); },
+        error: (err) => this._notification.error(err?.error?.message ?? 'No se pudo cerrar la sesión.'),
+      });
+    });
+  }
+
   /** Reanuda una sesión finalizada para trabajar sus filas pendientes y omitidas (no admite archivos nuevos). */
   resumePaused(): void {
     const s = this.session();
     if (!s) return;
     this.busy.set(true);
     this._api.resume(this.companyId, s.id).pipe(finalize(() => this.busy.set(false))).subscribe({
-      next: (resumed) => { this.session.set(resumed); this._notification.success('Sesión reanudada.'); },
+      next: (resumed) => { this.session.set(resumed); this._notification.success('Sesión reanudada. Se volvieron a evaluar las filas pendientes.'); },
       error: (err) => this._notification.error(err?.error?.message ?? 'No se pudo reanudar la sesión.'),
     });
   }
@@ -588,16 +643,17 @@ export class ConsigneeImportComponent implements OnDestroy {
     if (!s) return;
     this._confirm.confirm({
       title: '¿Cancelar la sesión?',
-      message: 'Lo ya importado se mantiene y queda el respaldo del archivo y del registro de la sesión.',
-      warning: 'Las filas pendientes no se importarán',
-      confirmText: 'Cancelar sesión',
+      message: cancelDiscardMessage(s.file_name, s.counts),
+      warning: 'Acción irreversible: solo se puede cancelar una sesión sin filas importadas.',
+      confirmText: 'Eliminar y cancelar',
       cancelText: 'Volver',
+      tone: 'danger',
     }).subscribe((ok) => {
       if (!ok) return;
       this.busy.set(true);
       this.busyLabel.set('Cancelando la sesión…');
       this._api.abort(this.companyId, s.id).pipe(finalize(() => { this.busy.set(false); this.busyLabel.set(null); })).subscribe({
-        next: () => this.session.set({ ...s, status: 'aborted', has_backup: { original: true, snapshot: true } }),
+        next: () => this.session.set({ ...s, status: 'aborted', has_backup: { original: false, snapshot: false } }),
         error: (err) => this._notification.error(err?.error?.message ?? 'No se pudo cancelar la sesión.'),
       });
     });

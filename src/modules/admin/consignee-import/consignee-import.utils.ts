@@ -78,6 +78,24 @@ export function pendingRowsCount(counts: Partial<Record<ImportItemStatus, number
   return Object.entries(counts).filter(([status]) => status !== 'imported').reduce((sum, [, n]) => sum + (n ?? 0), 0);
 }
 
+/** Alerta de una sesión pausada que superó el plazo de revisión. */
+export function reviewAlertText(days: number): string {
+  return `Sin actividad hace ${days} ${days === 1 ? 'día' : 'días'}. Revise la sesión: reanúdela o ciérrela definitivamente.`;
+}
+
+/** Texto de confirmación de «Cerrar definitivamente»: lo que se descarta de la base (queda en el respaldo). */
+export function closeDiscardMessage(counts: Partial<Record<ImportItemStatus, number>>): string {
+  return `Se descartarán ${finalizeRemainingText(counts)}. En el respaldo solo quedan su número de fila y el motivo, sin RUT ni nombres, y la sesión no se podrá reanudar.`;
+}
+
+/** Texto de confirmación de «Cancelar sesión»: todo lo que se elimina, sin importar si hay filas cargadas o no. */
+export function cancelDiscardMessage(fileName: string, counts: Partial<Record<ImportItemStatus, number>>): string {
+  const rows = Object.values(counts).reduce((sum, n) => sum + (n ?? 0), 0);
+  const loaded = rows > 0 ? `las ${rows} filas cargadas, ` : '';
+
+  return `Se eliminarán definitivamente el archivo «${fileName}», ${loaded}los respaldos y el registro de esta sesión. No se podrá recuperar nada y habrá que volver a cargar el archivo.`;
+}
+
 export function skipConfirmMessage(total: number, issueLabel: string | null): string {
   const scope = issueLabel ? ` (problema: ${issueLabel})` : '';
 

@@ -1,4 +1,4 @@
-import { STALL_MS, chunkRows, formatElapsed, finalizeRemainingText, isStalled, pendingRowsCount, retryFailedMessage, runProgress, skipConfirmMessage, statusLabel, totalOpen } from './consignee-import.utils';
+import { STALL_MS, cancelDiscardMessage, chunkRows, formatElapsed, closeDiscardMessage, finalizeRemainingText, isStalled, pendingRowsCount, retryFailedMessage, reviewAlertText, runProgress, skipConfirmMessage, statusLabel, totalOpen } from './consignee-import.utils';
 
 describe('consignee-import.utils', () => {
   it('divide las filas en lotes de 500', () => {
@@ -83,5 +83,29 @@ describe('skipConfirmMessage', () => {
   it('sin filtro de problema', () => {
     expect(skipConfirmMessage(156, null))
       .toBe('Se omitirán 156 filas. No se importarán, pero podrá restaurarlas una a una antes de finalizar la sesión.');
+  });
+});
+
+describe('reviewAlertText', () => {
+  it('indica los días sin actividad', () => {
+    expect(reviewAlertText(200)).toBe('Sin actividad hace 200 días. Revise la sesión: reanúdela o ciérrela definitivamente.');
+  });
+
+  it('usa el singular', () => {
+    expect(reviewAlertText(1)).toBe('Sin actividad hace 1 día. Revise la sesión: reanúdela o ciérrela definitivamente.');
+  });
+});
+
+describe('closeDiscardMessage', () => {
+  it('detalla lo que se descarta y que queda en el respaldo', () => {
+    expect(closeDiscardMessage({ pending: 110, edited: 11, skipped: 6, imported: 2799 }))
+      .toBe('Se descartarán 110 pendientes, 11 en revisión, 6 omitidas. En el respaldo solo quedan su número de fila y el motivo, sin RUT ni nombres, y la sesión no se podrá reanudar.');
+  });
+});
+
+describe('cancelDiscardMessage', () => {
+  it('detalla el archivo, las filas y los respaldos que se eliminan', () => {
+    expect(cancelDiscardMessage('prov.xlsx', { ready: 6, pending: 2 }))
+      .toBe('Se eliminarán definitivamente el archivo «prov.xlsx», las 8 filas cargadas, los respaldos y el registro de esta sesión. No se podrá recuperar nada y habrá que volver a cargar el archivo.');
   });
 });

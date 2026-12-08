@@ -46,7 +46,7 @@ const STATUSES: ImportItemStatus[] = ['ready', 'pending', 'edited', 'skipped', '
           <input id="search-filter" (input)="setSearch($any($event.target).value)" placeholder="Buscar..."
             class="bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 text-[11px] font-black text-slate-700 min-h-[44px] outline-none focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all" />
         </div>
-        @if (kind.bulkVerifyCode && issue() === kind.bulkVerifyCode && rows().length) {
+        @if (!readOnly() && kind.bulkVerifyCode && issue() === kind.bulkVerifyCode && rows().length) {
           <button type="button" (click)="bulkVerify()"
             class="px-4 py-2.5 min-h-[44px] rounded-2xl bg-amber-600 hover:bg-amber-500 text-white text-[10px] font-black uppercase tracking-widest transition-all active:scale-95 cursor-pointer">
             Verificar todas las filas de este filtro ({{ pagination()?.length ?? 0 }})
@@ -87,7 +87,8 @@ const STATUSES: ImportItemStatus[] = ['ready', 'pending', 'edited', 'skipped', '
           <tbody class="divide-y divide-slate-100">
             @for (item of rows(); track item.id) {
               <tr (click)="openItem(item)"
-                class="hover:bg-slate-50/80 cursor-pointer transition-all border-l-[6px] border-transparent hover:border-blue-600 active:bg-blue-50"
+                class="hover:bg-slate-50/80 transition-all border-l-[6px] border-transparent hover:border-blue-600 active:bg-blue-50"
+                [class.cursor-pointer]="!readOnly()"
                 [class.bg-blue-50]="selected()?.id === item.id">
                 <td class="px-6 py-1.5 text-slate-500 font-bold text-[10px]">{{ item.row_number }}</td>
                 <td class="px-6 py-1.5">
@@ -148,6 +149,8 @@ const STATUSES: ImportItemStatus[] = ['ready', 'pending', 'edited', 'skipped', '
 export class ImportWorkComponent {
   readonly companyId = input.required<number>();
   readonly session = input.required<ConsigneeImportSession>();
+  /** Sesión finalizada: se ven las filas pero no se omite, restaura ni verifica nada. */
+  readonly readOnly = input(false);
   readonly changed = output<void>();
 
   /** Qué importación es: lo toma de los datos de la ruta, igual que el contenedor. */
@@ -256,7 +259,7 @@ export class ImportWorkComponent {
     const hasOpen = (counts.pending ?? 0) + (counts.edited ?? 0) > 0;
     const s = this.status();
 
-    return hasOpen && (s === null || s === 'pending' || s === 'edited');
+    return !this.readOnly() && hasOpen && (s === null || s === 'pending' || s === 'edited');
   }
 
   /** Cuenta en el servidor lo que se omitiría (pendientes + en revisión del filtro) antes de pedir confirmación. */
@@ -292,6 +295,7 @@ export class ImportWorkComponent {
 
   /** La fila se edita en un diálogo propio de cada importación (cabecera con cierre, contenido con scroll, pie fijo). */
   openItem(item: ImportItem): void {
+    if (this.readOnly()) return;
     this.selected.set(item);
     this.kind.openItem({
       dialog: this._dialog, companyId: this.companyId(), sessionId: this.session().id, item, api: this._api, onChanged: () => this.changed.emit(),

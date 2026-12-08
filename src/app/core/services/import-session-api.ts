@@ -104,6 +104,9 @@ export abstract class ImportSessionApi<TItem, TNormalized> {
   /** Reanuda una sesión finalizada para trabajar sus filas pendientes y omitidas (no admite archivos nuevos). */
   resume(companyId: number, sessionId: number) { return this.data(this._http.post<ApiEnvelope<ConsigneeImportSession>>(`${this.prefix(companyId)}/session/${sessionId}/resume`, {})); }
 
+  /** Salida definitiva de una sesión finalizada que ya importó filas: descarta lo pendiente (queda en el respaldo). */
+  closeDefinitively(companyId: number, sessionId: number) { return this.data(this._http.post<ApiEnvelope<ConsigneeImportSession>>(`${this.prefix(companyId)}/session/${sessionId}/close`, {})); }
+
   backups(companyId: number, sessionId: number) { return this.data(this._http.get<ApiEnvelope<ImportBackup[]>>(`${this.prefix(companyId)}/session/${sessionId}/backups`)); }
 
   /** Visor de solo lectura de las filas importadas de un respaldo (por defecto el último que las contiene). */

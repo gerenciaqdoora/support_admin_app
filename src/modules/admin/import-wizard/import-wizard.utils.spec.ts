@@ -93,14 +93,14 @@ describe('import-wizard.utils', () => {
   });
 
   it('resume la última ejecución o muestra guion', () => {
-    expect(summaryText({ ...mk('x', 1, 'completed'), summary: { imported: 73, failed: 0, last_at: null, pending_rows: 0 } })).toBe('73 importadas');
-    expect(summaryText({ ...mk('x', 1, 'completed'), summary: { imported: 70, failed: 3, last_at: null, pending_rows: 0 } })).toBe('70 importadas · 3 fallidas');
+    expect(summaryText({ ...mk('x', 1, 'completed'), summary: { imported: 73, failed: 0, last_at: null, pending_rows: 0, review_due: false } })).toBe('73 importadas');
+    expect(summaryText({ ...mk('x', 1, 'completed'), summary: { imported: 70, failed: 3, last_at: null, pending_rows: 0, review_due: false } })).toBe('70 importadas · 3 fallidas');
     expect(summaryText(mk('x', 1, 'pending'))).toBe('—');
   });
 
   it('indica las filas por retomar de una sesión finalizada', () => {
-    expect(summaryText({ ...mk('x', 1, 'completed'), summary: { imported: 2799, failed: 0, last_at: null, pending_rows: 128 } })).toBe('2799 importadas · 128 por retomar');
-    expect(summaryText({ ...mk('x', 1, 'completed'), summary: { imported: 70, failed: 3, last_at: null, pending_rows: 5 } })).toBe('70 importadas · 3 fallidas · 5 por retomar');
+    expect(summaryText({ ...mk('x', 1, 'completed'), summary: { imported: 2799, failed: 0, last_at: null, pending_rows: 128, review_due: false } })).toBe('2799 importadas · 128 por retomar');
+    expect(summaryText({ ...mk('x', 1, 'completed'), summary: { imported: 70, failed: 3, last_at: null, pending_rows: 5, review_due: false } })).toBe('70 importadas · 3 fallidas · 5 por retomar');
   });
 
   it('rotula y colorea el grupo bloqueado además de los estados', () => {

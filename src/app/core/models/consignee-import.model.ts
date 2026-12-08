@@ -46,6 +46,11 @@ export interface ConsigneeImportSession {
   /** Solo se cancela mientras no se haya importado ninguna fila. */
   can_cancel: boolean;
   can_resume: boolean;
+  /** Pausada y sin actividad por más de 180 días: Soporte debe reanudarla o cerrarla definitivamente (no se borra nada solo). */
+  review_due: boolean;
+  inactive_days: number | null;
+  /** Pausada con filas importadas: se puede cerrar definitivamente (descarta lo pendiente, queda en el respaldo). */
+  can_close: boolean;
   /** Aún no se ejecutó nunca: la primera ejecución pide confirmar que la sesión queda definitiva. */
   first_execution: boolean;
   /** Solo lo trae la importación de proveedores: cuenta maestra frente a la cuenta mayor del archivo. */
@@ -95,8 +100,11 @@ export interface MasterAccountOptions { accounts: MasterAccountOption[]; members
 /** Respaldo versionado en S3 de una sesión: el original y una fotografía por finalización, cierre o purga. */
 export interface ImportBackup {
   id: number; kind: 'original' | 'snapshot';
-  reason: 'opened' | 'finalized' | 'completed' | 'aborted' | 'auto_paused' | 'purge';
+  reason: 'opened' | 'finalized' | 'completed' | 'aborted' | 'auto_paused' | 'purge' | 'closed_manual';
   rows_count: number; imported_count: number; created_at: string; created_by: string | null;
+  format: 'json' | 'ndjson';
+  /** Reemplazado por un snapshot más nuevo, o ya eliminado de S3: no se puede ver ni descargar. */
+  superseded: boolean; deleted: boolean;
 }
 
 export interface ImportHistoryRow {

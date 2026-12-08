@@ -7,6 +7,8 @@ export interface ImportStepSummary {
   last_at: string | null;
   /** Filas de la sesión que aún no se importaron: lo que queda por retomar tras finalizar. */
   pending_rows: number;
+  /** Sesión pausada sin actividad por más de 180 días: requiere una decisión de Soporte. */
+  review_due: boolean;
 }
 
 export interface ImportStepAccount {
