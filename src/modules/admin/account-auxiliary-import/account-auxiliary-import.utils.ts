@@ -10,7 +10,6 @@ export function matchCriterionLabel(by: MatchedAuxiliary['by']): string {
   return by === 'code' ? 'por código SIGAD'
     : by === 'document' ? 'por documento'
     : by === 'name' ? 'por nombre'
-    : by === 'resolution' ? 'por decisión de Soporte'
     : '';
 }
 

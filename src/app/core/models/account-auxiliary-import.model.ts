@@ -35,12 +35,12 @@ export type PersonType = 'natural' | 'juridica';
 
 /** Ficha existente que resuelve la fila (el archivo puede no traer RUT y la ficha sí). El servidor la entrega para mostrarla. */
 export interface MatchedAuxiliary {
-  id: number; by: 'code' | 'document' | 'name' | 'resolution' | null; name: string;
+  id: number; by: 'code' | 'document' | 'name' | null; name: string;
   document_type: DocumentTypeCode | null; rut: string | null;
 }
 
-/** Decisión de Soporte sobre la ficha de una fila: usar una existente del tipo de la cuenta o crear una nueva. */
-export type RowResolution = { type: 'use_existing'; aux_id: number } | { type: 'create_new' };
+/** Decisión de Soporte sobre una fila: crear una ficha nueva aunque exista otra con el mismo nombre. */
+export type RowResolution = { type: 'create_new' };
 
 export interface NormalizedAccountAuxiliary {
   code: string | null; name: string | null; rut: string | null;

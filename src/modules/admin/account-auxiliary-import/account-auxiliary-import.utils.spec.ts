@@ -32,8 +32,8 @@ describe('account-auxiliary-import.utils', () => {
     expect(candidateKindLabel('CONCEPT')).toBe('Concepto');
   });
 
-  it('el criterio por decisión de Soporte tiene etiqueta', () => {
-    expect(matchCriterionLabel('resolution')).toBe('por decisión de Soporte');
+  it('un criterio que el servidor ya no envía no tiene etiqueta', () => {
+    expect(matchCriterionLabel('resolution' as never)).toBe('');
   });
 
   it('redacta el tipo de auxiliar en una frase sin perder las mayúsculas de RUT', () => {

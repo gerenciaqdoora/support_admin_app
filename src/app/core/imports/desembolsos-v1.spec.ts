@@ -10,8 +10,8 @@ describe('DESEMBOLSOS_V1', () => {
     expect(ACCOUNT_AUXILIARY_ISSUE_LABELS['CONCEPT_EXISTS']).toBe('Ya existe: confirme');
   });
 
-  it('etiqueta los códigos nuevos de resolución de la fila', () => {
+  it('etiqueta el aviso de homónimo y ya no existe el código de ficha elegida', () => {
     expect(ACCOUNT_AUXILIARY_ISSUE_LABELS['HOMONYM_CREATED']).toBe('Homónimo: confirme');
-    expect(ACCOUNT_AUXILIARY_ISSUE_LABELS['RESOLUTION_INVALID']).toBe('Elija otra ficha');
+    expect(ACCOUNT_AUXILIARY_ISSUE_LABELS['RESOLUTION_INVALID']).toBeUndefined();
   });
 });

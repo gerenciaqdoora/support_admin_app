@@ -4,6 +4,8 @@ Todos los cambios notables de este proyecto serán documentados en este archivo.
 
 ---
 
+- [2026-12-08] refactor(importaciones): el diálogo de fila ya no ofrece usar una ficha de concepto elegida (solo «Usar este RUT» para fichas con RUT y «Crear ficha nueva»); RowResolution queda solo con create_new y se quitan la etiqueta RESOLUTION_INVALID y el criterio por decisión de Soporte
+
 - [2026-12-08] fix(importaciones): el aviso del tipo forzado conserva «RUT» en mayúscula (frase del tipo extraída a una utilidad con prueba) y los botones del paso de verificación muestran el anillo de foco separado del borde (WCAG AA)
 
 - [2026-12-07] feat(importaciones): paso de verificación de la cuenta con evidencia de detección y selector de tipo (RUT o concepto) con motivo de bloqueo y confirmación del cambio, sin espacio de códigos; diálogo de la fila con candidatos por tipo, usar ficha, crear ficha nueva y advertencia de homónimo

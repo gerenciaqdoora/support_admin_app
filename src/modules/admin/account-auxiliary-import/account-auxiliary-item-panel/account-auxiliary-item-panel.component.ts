@@ -54,11 +54,9 @@ export interface AccountAuxiliaryItemDialogData {
                       · @if (c.rut) { <span class="font-mono font-bold text-slate-900">{{ c.rut }}</span> · }
                       <span class="text-slate-700">{{ c.name }}</span>
                     </span>
-                    @if (c.fits_account && !conceptOnly) {
+                    @if (c.fits_account && c.kind === 'RUT' && !conceptOnly) {
                       <button type="button" (click)="useCandidate(c)" [disabled]="busy()"
-                        class="shrink-0 px-3 py-1.5 rounded-lg bg-blue-600 text-white text-[10px] font-black uppercase tracking-widest cursor-pointer disabled:cursor-not-allowed disabled:opacity-40">
-                        {{ c.kind === 'RUT' ? 'Usar este RUT' : 'Usar esta ficha' }}
-                      </button>
+                        class="shrink-0 px-3 py-1.5 rounded-lg bg-blue-600 text-white text-[10px] font-black uppercase tracking-widest cursor-pointer disabled:cursor-not-allowed disabled:opacity-40">Usar este RUT</button>
                     }
                   </div>
                   @if (!c.fits_account) {
@@ -255,14 +253,10 @@ export class AccountAuxiliaryItemPanelComponent {
 
   hasDocumentInForm(): boolean { return !!this.form.getRawValue().rut?.trim(); }
 
-  /** Ficha del tipo correcto: con RUT se aplica su documento a la fila; de concepto se elige esa ficha. */
+  /** Ficha con RUT que encaja con la cuenta: se aplica su documento a la fila y el servidor la resuelve por documento. */
   useCandidate(c: AccountAuxiliaryCandidate): void {
-    if (c.kind === 'RUT') {
-      this.form.patchValue({ rut: c.rut, document_type: this.form.getRawValue().document_type || '03' });
-      this.persist('RUT de la ficha existente aplicado.', false);
-      return;
-    }
-    this.persist('Ficha elegida.', false, { type: 'use_existing', aux_id: c.id });
+    this.form.patchValue({ rut: c.rut, document_type: this.form.getRawValue().document_type || '03' });
+    this.persist('RUT de la ficha existente aplicado.', false);
   }
 
   createNew(): void { this.persist('Se creará una ficha nueva.', false, { type: 'create_new' }); }
