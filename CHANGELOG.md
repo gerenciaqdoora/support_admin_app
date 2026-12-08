@@ -4,6 +4,8 @@ Todos los cambios notables de este proyecto serán documentados en este archivo.
 
 ---
 
+- [2026-12-08] fix(importaciones): el aviso del tipo forzado conserva «RUT» en mayúscula (frase del tipo extraída a una utilidad con prueba) y los botones del paso de verificación muestran el anillo de foco separado del borde (WCAG AA)
+
 - [2026-12-07] feat(importaciones): paso de verificación de la cuenta con evidencia de detección y selector de tipo (RUT o concepto) con motivo de bloqueo y confirmación del cambio, sin espacio de códigos; diálogo de la fila con candidatos por tipo, usar ficha, crear ficha nueva y advertencia de homónimo
 
 - [2026-12-07] feat(importaciones): pantalla de importación de desembolsos por pagar (lector del archivo SIGAD con columna Rut opcional, API, configuración con columna de documento y ruta) y enlace del paso 6 en el asistente

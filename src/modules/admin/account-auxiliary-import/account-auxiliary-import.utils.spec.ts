@@ -1,4 +1,4 @@
-import { candidateKindLabel, detectedLabel, documentLabel, forceBlockLabel, matchCriterionLabel } from './account-auxiliary-import.utils';
+import { candidateKindLabel, detectedLabel, documentLabel, forceBlockLabel, kindPhrase, matchCriterionLabel } from './account-auxiliary-import.utils';
 
 describe('account-auxiliary-import.utils', () => {
   it('etiqueta el tipo de documento', () => {
@@ -34,5 +34,10 @@ describe('account-auxiliary-import.utils', () => {
 
   it('el criterio por decisión de Soporte tiene etiqueta', () => {
     expect(matchCriterionLabel('resolution')).toBe('por decisión de Soporte');
+  });
+
+  it('redacta el tipo de auxiliar en una frase sin perder las mayúsculas de RUT', () => {
+    expect(kindPhrase('RUT')).toBe('con RUT o pasaporte');
+    expect(kindPhrase('CONCEPT')).toBe('de concepto (sin RUT)');
   });
 });

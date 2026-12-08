@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { AccountAction, AccountReview, ForcedKind } from '@core/models/account-auxiliary-import.model';
-import { detectedLabel, forceBlockLabel } from '../account-auxiliary-import.utils';
+import { detectedLabel, forceBlockLabel, kindPhrase } from '../account-auxiliary-import.utils';
 
 const ACTION_LABELS: Record<AccountAction, string> = {
   continue: 'Continuar',
@@ -82,7 +82,7 @@ export interface AccountReviewDecision { action: AccountAction; forceKind: Force
       <div class="flex flex-wrap items-center gap-3">
         @for (a of buttons(); track a) {
           <button type="button" (click)="decide(a)" [disabled]="busy()"
-            class="cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 px-5 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-widest focus-visible:outline-2 focus-visible:outline-blue-600"
+            class="cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 px-5 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-widest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
             [class.bg-blue-600]="a !== 'cancel'" [class.text-white]="a !== 'cancel'"
             [class.border]="a === 'cancel'" [class.border-slate-300]="a === 'cancel'" [class.text-slate-800]="a === 'cancel'">
             {{ actionLabel(a) }}
@@ -118,7 +118,7 @@ export class AccountReviewStepComponent {
     const forced = this.forcedKind();
     if (!forced) return null;
     const parts: string[] = [];
-    if (forced !== this.review().account_kind) parts.push(`Al ejecutar, la cuenta cambiará a trabajar con auxiliar ${KIND_LABELS[forced].toLowerCase()}.`);
+    if (forced !== this.review().account_kind) parts.push(`Al ejecutar, la cuenta cambiará a trabajar con auxiliar ${kindPhrase(forced)}.`);
     if (forced === 'CONCEPT' && this.review().detected.has_rut_column) parts.push('El RUT del archivo no se guardará: las filas se tratan por nombre.');
     if (forced === 'RUT' && !this.review().detected.has_rut_column) parts.push('El archivo no trae RUT: se cruzará por nombre con fichas que ya tienen RUT, o escriba el RUT fila a fila.');
     return parts.length ? parts.join(' ') : null;

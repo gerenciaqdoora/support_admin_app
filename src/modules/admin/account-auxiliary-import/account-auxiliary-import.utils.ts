@@ -35,6 +35,11 @@ export function forceBlockLabel(reason: ForceBlockReason | null, associations: n
   }
 }
 
+/** El tipo de auxiliar como frase de un mensaje («con RUT o pasaporte»); no se pasa a minúsculas para no romper «RUT». */
+export function kindPhrase(kind: 'RUT' | 'CONCEPT'): string {
+  return kind === 'RUT' ? 'con RUT o pasaporte' : 'de concepto (sin RUT)';
+}
+
 /** Tipo de una ficha candidata, tal como se muestra en el diálogo de la fila. */
 export function candidateKindLabel(kind: 'RUT' | 'CONCEPT'): string {
   return kind === 'RUT' ? 'Con RUT' : 'Concepto';
