@@ -111,7 +111,7 @@ export abstract class ImportSessionApi<TItem, TNormalized> {
   }
 
   /** Lo atiende la importación de auxiliares por cuenta: confirma el paso de verificación de la cuenta (o cancela la sesión). */
-  confirmAccountReview(companyId: number, sessionId: number, body: { action: string; code_space: string }) {
+  confirmAccountReview(companyId: number, sessionId: number, body: { action: string; force_kind?: 'RUT' | 'CONCEPT' }) {
     return this.data(this._http.put<ApiEnvelope<ConsigneeImportSession>>(`${this.prefix(companyId)}/session/${sessionId}/account-check`, body));
   }
 

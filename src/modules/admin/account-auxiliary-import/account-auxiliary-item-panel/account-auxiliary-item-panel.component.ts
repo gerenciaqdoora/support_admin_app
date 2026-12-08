@@ -2,12 +2,12 @@ import { ChangeDetectionStrategy, Component, effect, inject, signal, untracked }
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { Observable } from 'rxjs';
-import { AccountAuxiliaryCandidate, AccountAuxiliaryItem, DocumentTypeCode, NormalizedAccountAuxiliary, PersonType } from '@core/models/account-auxiliary-import.model';
+import { AccountAuxiliaryCandidate, AccountAuxiliaryItem, DocumentTypeCode, NormalizedAccountAuxiliary, PersonType, RowResolution } from '@core/models/account-auxiliary-import.model';
 import { ImportSessionApi } from '@core/services/import-session-api';
 import { NotificationService } from '@core/services/notification.service';
 import { RutFormatPipe } from '@core/pipes/rut-format.pipe';
 import { statusLabel } from '../../consignee-import/consignee-import.utils';
-import { documentLabel, matchCriterionLabel } from '../account-auxiliary-import.utils';
+import { candidateKindLabel, documentLabel, matchCriterionLabel } from '../account-auxiliary-import.utils';
 import { DialogFooterComponent } from '../../puc-manager/dialogs/shared/footer/footer.component';
 import { DialogHeaderComponent } from '../../puc-manager/dialogs/shared/header/header.component';
 
@@ -43,19 +43,38 @@ export interface AccountAuxiliaryItemDialogData {
         }
 
         @if (candidates().length) {
-          <section class="rounded-2xl border border-blue-200 bg-blue-50/60 px-4 py-3" aria-label="Fichas existentes con este nombre">
-            <h3 class="text-[10px] font-black uppercase tracking-widest text-blue-700">Fichas existentes con este nombre</h3>
+          <section class="rounded-2xl border border-blue-200 bg-blue-50/60 px-4 py-3" aria-labelledby="cand-title">
+            <h3 id="cand-title" class="text-[10px] font-black uppercase tracking-widest text-blue-800">Fichas existentes con este nombre</h3>
             <ul class="mt-2 space-y-2">
               @for (c of candidates(); track c.id) {
-                <li class="flex items-center justify-between gap-3 rounded-xl bg-white border border-blue-100 px-3 py-2">
-                  <span class="min-w-0 text-xs"><span class="font-mono font-bold text-slate-900">{{ c.rut }}</span> · <span class="text-slate-700">{{ c.name }}</span></span>
-                  @if (!conceptOnly) {
-                    <button type="button" (click)="useCandidate(c)" [disabled]="busy()"
-                      class="shrink-0 px-3 py-1.5 rounded-lg bg-blue-600 text-white text-[10px] font-black uppercase tracking-widest cursor-pointer disabled:cursor-not-allowed disabled:opacity-40">Usar este RUT</button>
+                <li class="rounded-xl bg-white border px-3 py-2" [class.border-blue-100]="c.fits_account" [class.border-red-200]="!c.fits_account">
+                  <div class="flex items-center justify-between gap-3">
+                    <span class="min-w-0 text-xs">
+                      <span class="font-black uppercase tracking-wide text-[10px]" [class.text-blue-800]="c.fits_account" [class.text-red-800]="!c.fits_account">{{ kindText(c.kind) }}</span>
+                      · @if (c.rut) { <span class="font-mono font-bold text-slate-900">{{ c.rut }}</span> · }
+                      <span class="text-slate-700">{{ c.name }}</span>
+                    </span>
+                    @if (c.fits_account && !conceptOnly) {
+                      <button type="button" (click)="useCandidate(c)" [disabled]="busy()"
+                        class="shrink-0 px-3 py-1.5 rounded-lg bg-blue-600 text-white text-[10px] font-black uppercase tracking-widest cursor-pointer disabled:cursor-not-allowed disabled:opacity-40">
+                        {{ c.kind === 'RUT' ? 'Usar este RUT' : 'Usar esta ficha' }}
+                      </button>
+                    }
+                  </div>
+                  @if (!c.fits_account) {
+                    <p class="mt-1 text-[11px] font-semibold text-red-800">No se puede asociar: la cuenta exige auxiliar {{ c.kind === 'RUT' ? 'de concepto (sin RUT)' : 'con RUT o pasaporte' }}.</p>
                   }
                 </li>
               }
             </ul>
+          </section>
+        }
+
+        @if (canCreateNew()) {
+          <section class="rounded-2xl border border-slate-200 bg-white px-4 py-3 space-y-2" aria-label="Crear una ficha nueva">
+            <p class="text-xs text-slate-800">Si no es ninguna de las fichas de arriba, cree una ficha nueva en el tipo que exige la cuenta{{ needsRutToCreate() ? ' (escriba antes el RUT o pasaporte en «A importar»)' : '' }}.</p>
+            <button type="button" (click)="createNew()" [disabled]="busy() || (needsRutToCreate() && !hasDocumentInForm())"
+              class="px-4 py-2 rounded-xl bg-slate-900 text-white text-[10px] font-black uppercase tracking-widest cursor-pointer disabled:cursor-not-allowed disabled:opacity-40">Crear ficha nueva en esta cuenta</button>
           </section>
         }
 
@@ -91,6 +110,18 @@ export interface AccountAuxiliaryItemDialogData {
               @if (!w.verified) {
                 <button type="button" (click)="verify(w.code)" [disabled]="busy()"
                   class="px-4 py-2 rounded-xl bg-amber-600 text-white text-[10px] font-black uppercase tracking-widest cursor-pointer disabled:cursor-not-allowed disabled:opacity-40">Es el mismo auxiliar</button>
+              }
+            </section>
+          } @else if (w.code === 'HOMONYM_CREATED') {
+            <section class="rounded-2xl border px-4 py-3 space-y-2" aria-label="Homónimo"
+              [class.border-emerald-200]="w.verified" [class.bg-emerald-50]="w.verified" [class.border-amber-200]="!w.verified" [class.bg-amber-50]="!w.verified">
+              <p class="text-[10px] font-black uppercase tracking-widest" [class.text-emerald-800]="w.verified" [class.text-amber-800]="!w.verified">
+                {{ w.verified ? 'Homónimo confirmado' : 'Existe una ficha con el mismo nombre · confirme' }}
+              </p>
+              <p class="text-xs text-slate-800">Ya existe <strong>{{ w.original }}</strong> con RUT o pasaporte. Se creará además una ficha de concepto distinta, con su código SIGAD.</p>
+              @if (!w.verified) {
+                <button type="button" (click)="verify(w.code)" [disabled]="busy()"
+                  class="px-4 py-2 rounded-xl bg-amber-600 text-white text-[10px] font-black uppercase tracking-widest cursor-pointer disabled:cursor-not-allowed disabled:opacity-40">Confirmar que es otra ficha</button>
               }
             </section>
           } @else if (w.code === 'BROKEN_CHARACTERS') {
@@ -212,21 +243,42 @@ export class AccountAuxiliaryItemPanelComponent {
     return this.item().errors.find((e) => e.candidates?.length)?.candidates ?? [];
   }
 
+  kindText = candidateKindLabel;
+
+  /** Errores que Soporte puede resolver creando una ficha nueva en el tipo de la cuenta. */
+  private static readonly CREATABLE = ['NAME_EXISTS_WITH_RUT', 'AUXILIARY_NOT_FOUND'];
+
+  canCreateNew(): boolean { return !this.conceptOnly && this.item().errors.some((e) => AccountAuxiliaryItemPanelComponent.CREATABLE.includes(e.code)); }
+
+  /** En una cuenta con RUT la ficha nueva necesita el documento; en una de concepto solo el nombre. */
+  needsRutToCreate(): boolean { return this.item().errors.some((e) => e.code === 'AUXILIARY_NOT_FOUND'); }
+
+  hasDocumentInForm(): boolean { return !!this.form.getRawValue().rut?.trim(); }
+
+  /** Ficha del tipo correcto: con RUT se aplica su documento a la fila; de concepto se elige esa ficha. */
   useCandidate(c: AccountAuxiliaryCandidate): void {
-    this.form.patchValue({ rut: c.rut, document_type: this.form.getRawValue().document_type || '03' });
-    this.persist('RUT de la ficha existente aplicado.', false);
+    if (c.kind === 'RUT') {
+      this.form.patchValue({ rut: c.rut, document_type: this.form.getRawValue().document_type || '03' });
+      this.persist('RUT de la ficha existente aplicado.', false);
+      return;
+    }
+    this.persist('Ficha elegida.', false, { type: 'use_existing', aux_id: c.id });
   }
+
+  createNew(): void { this.persist('Se creará una ficha nueva.', false, { type: 'create_new' }); }
 
   verify(code: string): void { this.run(this._api.verifyItem(this.data.companyId, this.item().id, [code]), 'Confirmado.', false); }
   save(): void { this.persist('Fila guardada.'); }
   skip(): void { this.run(this._api.skipItem(this.data.companyId, this.item().id), 'Fila omitida.'); }
   restore(): void { this.run(this._api.restoreItem(this.data.companyId, this.item().id), 'Fila restaurada.'); }
 
-  private persist(message: string, closeOnSuccess = true): void {
+  /** Guardar sin resolución elimina cualquier resolución previa: el servidor solo conserva la que llega en el mismo guardado. */
+  private persist(message: string, closeOnSuccess = true, resolution?: RowResolution): void {
     const raw = this.form.getRawValue();
     const normalized: NormalizedAccountAuxiliary = {
       code: raw.code?.trim() || null, name: raw.name?.trim() || null, rut: raw.rut?.trim() || null,
       document_type: (raw.document_type || null) as DocumentTypeCode | null, person_type: (raw.person_type || null) as PersonType | null,
+      ...(resolution ? { resolution } : {}),
     };
     this.run(this._api.updateItem(this.data.companyId, this.item().id, normalized), message, closeOnSuccess);
   }

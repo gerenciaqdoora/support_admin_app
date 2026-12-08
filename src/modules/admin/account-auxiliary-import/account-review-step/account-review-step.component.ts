@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
-import { AccountAction, AccountReview, CodeSpace } from '@core/models/account-auxiliary-import.model';
+import { AccountAction, AccountReview, ForcedKind } from '@core/models/account-auxiliary-import.model';
+import { detectedLabel, forceBlockLabel } from '../account-auxiliary-import.utils';
 
 const ACTION_LABELS: Record<AccountAction, string> = {
   continue: 'Continuar',
@@ -8,15 +9,13 @@ const ACTION_LABELS: Record<AccountAction, string> = {
   cancel: 'Cancelar sesión',
 };
 
-const SPACE_LABELS: Record<CodeSpace, string> = {
-  PROVEEDOR: 'Proveedores', CONSIGNATARIO: 'Consignatarios', EMPLEADO: 'Empleados', EMISOR: 'Emisores', GENERAL: 'Auxiliares generales de SIGAD',
-};
-
 const KIND_LABELS: Record<string, string> = { RUT: 'Con RUT o pasaporte', CONCEPT: 'De concepto (sin RUT)', NONE: 'Sin auxiliar' };
 
-export interface AccountReviewDecision { action: AccountAction; codeSpace: CodeSpace; }
+type KindChoice = 'detected' | ForcedKind;
 
-/** Paso intermedio de la importación de auxiliares por cuenta: Soporte revisa la cuenta del archivo y decide cómo seguir. */
+export interface AccountReviewDecision { action: AccountAction; forceKind: ForcedKind | null; }
+
+/** Paso intermedio de la importación de auxiliares por cuenta: Soporte revisa la cuenta del archivo y decide con qué tipo de auxiliar trabajará. */
 @Component({
   selector: 'app-account-review-step',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -43,6 +42,7 @@ export interface AccountReviewDecision { action: AccountAction; codeSpace: CodeS
         <div>
           <dt class="text-[10px] font-black uppercase tracking-widest text-slate-500">Auxiliar que trae el archivo</dt>
           <dd class="mt-1 font-bold text-slate-900">{{ kindLabel(review().file_kind) }}</dd>
+          <dd class="mt-0.5 text-[11px] text-slate-600">{{ detected() }}</dd>
         </div>
       </dl>
 
@@ -54,28 +54,33 @@ export interface AccountReviewDecision { action: AccountAction; codeSpace: CodeS
       </div>
 
       @if (!review().blocked) {
-        <fieldset class="rounded-2xl border border-slate-200 bg-white p-5">
-          <legend class="px-1 text-[10px] font-black uppercase tracking-widest text-slate-600">Espacio de códigos SIGAD del archivo</legend>
-          <p class="text-xs text-slate-600">
-            @if (review().code_space.proposed !== 'GENERAL') {
-              Los códigos coinciden con <strong>{{ spaceLabel(review().code_space.proposed) }}</strong>
-              ({{ proposedAgreeing() }} de {{ review().code_space.total }} filas confirmadas por documento o nombre).
-            } @else {
-              Los códigos no coinciden con proveedores, consignatarios, empleados ni emisores ya importados.
+        <fieldset class="rounded-2xl border border-slate-200 bg-white p-5" [attr.aria-describedby]="blockReason() ? 'force-reason' : null">
+          <legend class="px-1 text-[10px] font-black uppercase tracking-widest text-slate-600">Tipo con que trabajará la cuenta</legend>
+          <div class="mt-2 space-y-2">
+            @for (opt of options(); track opt.value) {
+              <label class="flex items-start gap-3 rounded-xl border px-3 py-2.5 text-xs"
+                [class.border-blue-300]="choice() === opt.value" [class.bg-blue-50]="choice() === opt.value"
+                [class.border-slate-200]="choice() !== opt.value" [class.opacity-60]="opt.disabled" [class.cursor-pointer]="!opt.disabled">
+                <input type="radio" name="account-kind" class="mt-0.5" [value]="opt.value" [checked]="choice() === opt.value" [disabled]="opt.disabled" (change)="choice.set(opt.value)" />
+                <span>
+                  <span class="font-bold text-slate-900">{{ opt.label }}</span>
+                  @if (opt.hint) { <span class="block text-[11px] text-slate-600">{{ opt.hint }}</span> }
+                </span>
+              </label>
             }
-          </p>
-          <label for="code-space" class="mt-3 block text-xs font-bold text-slate-700">Guardar los códigos como</label>
-          <select id="code-space" (change)="space.set(asSpace($event))"
-            class="mt-1.5 h-11 w-full max-w-sm rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
-            @for (s of spaces; track s) {
-              <option [value]="s" [selected]="s === selectedSpace()">{{ spaceLabel(s) }}</option>
-            }
-          </select>
+          </div>
+          @if (blockReason(); as reason) {
+            <p id="force-reason" class="mt-3 text-xs font-semibold text-slate-700">{{ reason }}</p>
+          }
+          @if (changeNotice(); as notice) {
+            <p role="status" class="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">{{ notice }}</p>
+          }
+          <p class="mt-3 text-xs text-slate-600">Los códigos SIGAD de este archivo quedarán asociados a esta cuenta.</p>
         </fieldset>
       }
 
       <div class="flex flex-wrap items-center gap-3">
-        @for (a of review().actions; track a) {
+        @for (a of buttons(); track a) {
           <button type="button" (click)="decide(a)" [disabled]="busy()"
             class="cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 px-5 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-widest focus-visible:outline-2 focus-visible:outline-blue-600"
             [class.bg-blue-600]="a !== 'cancel'" [class.text-white]="a !== 'cancel'"
@@ -92,18 +97,45 @@ export class AccountReviewStepComponent {
   readonly busy = input(false);
   readonly decided = output<AccountReviewDecision>();
 
-  protected readonly spaces = Object.keys(SPACE_LABELS) as CodeSpace[];
-  protected readonly space = signal<CodeSpace | null>(null);
-  protected readonly selectedSpace = computed<CodeSpace>(() => this.space() ?? this.review().code_space.selected ?? this.review().code_space.proposed);
+  protected readonly choice = signal<KindChoice>('detected');
   protected readonly masterName = computed(() => this.review().master?.name ?? 'Sin cuenta maestra');
-  protected readonly proposedAgreeing = computed(() => this.review().code_space.candidates.find((c) => c.type === this.review().code_space.proposed)?.agreeing ?? 0);
+  protected readonly detected = computed(() => detectedLabel(this.review().detected));
+  protected readonly blockReason = computed(() => (this.review().can_force ? null : forceBlockLabel(this.review().force_block_reason, this.review().associations)));
+  protected readonly forcedKind = computed<ForcedKind | null>(() => (this.review().can_force && this.choice() !== 'detected' ? (this.choice() as ForcedKind) : null));
+
+  /** Opciones del selector: las dos de tipo se deshabilitan cuando el servidor dice que no se puede forzar. */
+  protected readonly options = computed(() => {
+    const locked = !this.review().can_force;
+    return [
+      { value: 'detected' as KindChoice, label: `Detectado: ${KIND_LABELS[this.review().effective_kind] ?? ''}`, hint: 'Se mantiene el tipo que resulta de la cuenta, su maestra y el archivo.', disabled: false },
+      { value: 'RUT' as KindChoice, label: KIND_LABELS['RUT'], hint: '', disabled: locked },
+      { value: 'CONCEPT' as KindChoice, label: KIND_LABELS['CONCEPT'], hint: '', disabled: locked },
+    ];
+  });
+
+  /** Aviso de lo que implica la elección; la cuenta solo cambia al ejecutar la importación. */
+  protected readonly changeNotice = computed(() => {
+    const forced = this.forcedKind();
+    if (!forced) return null;
+    const parts: string[] = [];
+    if (forced !== this.review().account_kind) parts.push(`Al ejecutar, la cuenta cambiará a trabajar con auxiliar ${KIND_LABELS[forced].toLowerCase()}.`);
+    if (forced === 'CONCEPT' && this.review().detected.has_rut_column) parts.push('El RUT del archivo no se guardará: las filas se tratan por nombre.');
+    if (forced === 'RUT' && !this.review().detected.has_rut_column) parts.push('El archivo no trae RUT: se cruzará por nombre con fichas que ya tienen RUT, o escriba el RUT fila a fila.');
+    return parts.length ? parts.join(' ') : null;
+  });
+
+  /** Con el selector disponible, «Cambiar la cuenta» sobra; si se elige un tipo, la acción es continuar. */
+  protected readonly buttons = computed<AccountAction[]>(() => {
+    const r = this.review();
+    if (r.blocked) return r.actions;
+    if (this.forcedKind()) return ['continue', 'cancel'];
+    return r.actions.filter((a) => !(a === 'change_account' && r.can_force));
+  });
 
   protected actionLabel(a: AccountAction): string { return ACTION_LABELS[a]; }
-  protected spaceLabel(s: CodeSpace): string { return SPACE_LABELS[s]; }
   protected kindLabel(k: string): string { return KIND_LABELS[k] ?? k; }
-  protected asSpace(event: Event): CodeSpace { return (event.target as HTMLSelectElement).value as CodeSpace; }
 
   protected decide(action: AccountAction): void {
-    this.decided.emit({ action, codeSpace: this.selectedSpace() });
+    this.decided.emit({ action, forceKind: action === 'cancel' ? null : this.forcedKind() });
   }
 }

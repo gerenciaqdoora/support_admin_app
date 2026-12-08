@@ -521,8 +521,25 @@ export class ConsigneeImportComponent implements OnDestroy {
     const s = this.session();
     if (!s) return;
     if (decision.action === 'cancel') { this.abort(); return; }
+    const review = s.account_review;
+    // Cambiar el tipo de la cuenta es una acción sobre la configuración contable: pide confirmación.
+    if (decision.forceKind && review && decision.forceKind !== review.account_kind) {
+      this._confirm.confirm({
+        title: '¿Cambiar el tipo de auxiliar de la cuenta?',
+        message: `Al ejecutar la importación, la cuenta ${review.account.display_code} pasará a trabajar con auxiliar ${decision.forceKind === 'RUT' ? 'con RUT o pasaporte' : 'de concepto (sin RUT)'}.`,
+        warning: 'Solo es posible porque la cuenta no tiene auxiliares asociados',
+        confirmText: 'Continuar',
+        cancelText: 'Volver',
+      }).subscribe((ok) => { if (ok) this.sendAccountReview(s.id, decision); });
+      return;
+    }
+    this.sendAccountReview(s.id, decision);
+  }
+
+  private sendAccountReview(sessionId: number, decision: AccountReviewDecision): void {
     this.busy.set(true);
-    this._api.confirmAccountReview(this.companyId, s.id, { action: decision.action, code_space: decision.codeSpace }).pipe(finalize(() => this.busy.set(false))).subscribe({
+    const body = decision.forceKind ? { action: decision.action, force_kind: decision.forceKind } : { action: decision.action };
+    this._api.confirmAccountReview(this.companyId, sessionId, body).pipe(finalize(() => this.busy.set(false))).subscribe({
       next: (session) => { this.session.set(session); this._notification.success('Cuenta verificada. Revise las filas antes de ejecutar.'); },
       error: (err) => this._notification.error(err?.error?.message ?? 'No se pudo confirmar la verificación de la cuenta.'),
     });

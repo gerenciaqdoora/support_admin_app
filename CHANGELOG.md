@@ -4,6 +4,8 @@ Todos los cambios notables de este proyecto serán documentados en este archivo.
 
 ---
 
+- [2026-12-07] feat(importaciones): paso de verificación de la cuenta con evidencia de detección y selector de tipo (RUT o concepto) con motivo de bloqueo y confirmación del cambio, sin espacio de códigos; diálogo de la fila con candidatos por tipo, usar ficha, crear ficha nueva y advertencia de homónimo
+
 - [2026-12-07] feat(importaciones): pantalla de importación de desembolsos por pagar (lector del archivo SIGAD con columna Rut opcional, API, configuración con columna de documento y ruta) y enlace del paso 6 en el asistente
 
 - [2026-12-07] feat(importaciones): pantalla de importación de desembolsos (lector del archivo SIGAD, API, configuración y ruta), paso 5 del asistente, confirmación de vínculo CONCEPT_EXISTS en el diálogo de fila y ficha existente en el paso de auxiliares por cuenta
