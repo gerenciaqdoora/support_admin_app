@@ -22,11 +22,12 @@ describe('ImportWizardService', () => {
     expect(result).toEqual(overview);
   });
 
-  it('marca y quita no aplica con PUT y DELETE', () => {
+  it('declara no aplica con PUT (tipo y motivo) y lo quita con DELETE', () => {
     const { api, http } = setup();
-    api.markNotApplicable(5, 'consignees').subscribe();
+    api.markNotApplicable(5, 'consignees', { reason_type: 'not_planned', reason: 'La empresa no tiene consignatarios' }).subscribe();
     const put = http.expectOne(`${base}/steps/consignees/not-applicable`);
     expect(put.request.method).toBe('PUT');
+    expect(put.request.body).toEqual({ reason_type: 'not_planned', reason: 'La empresa no tiene consignatarios' });
     put.flush({ data: overview, message: '' });
 
     api.unmarkNotApplicable(5, 'consignees').subscribe();

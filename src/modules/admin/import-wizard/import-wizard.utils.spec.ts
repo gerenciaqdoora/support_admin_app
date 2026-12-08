@@ -1,12 +1,12 @@
 import { ImportStep, ImportStepStatus } from '@core/models/import-wizard.model';
 import {
   bucketClass, bucketLabel, countByStatus, dependencyTitles, filterSteps, nextStep, openLabel, progressPercent,
-  paginate, segmentWidth, statusClass, statusLabel, stepBucket, stepLink, summaryText,
+  notApplicableLabel, paginate, segmentWidth, statusClass, statusLabel, stepBucket, stepLink, summaryText,
 } from './import-wizard.utils';
 
 const mk = (code: string, order: number, status: ImportStepStatus, blocked = false, dependsOn: string[] = []): ImportStep => ({
   code, order, title: `Paso ${code}`, description: '', status, depends_on: dependsOn,
-  blocked, blocked_reason: blocked ? 'Falta un paso previo.' : null, summary: null, repeatable: false, accounts: [],
+  blocked, blocked_reason: blocked ? 'Falta un paso previo.' : null, summary: null, repeatable: false, accounts: [], not_applicable: null,
 });
 
 const DOCE: ImportStep[] = [
@@ -148,5 +148,13 @@ describe('paso repetible de auxiliares por cuenta', () => {
     expect(openLabel('in_progress', true)).toBe('Importar otra cuenta');
     expect(openLabel('completed', true)).toBe('Importar otra cuenta');
     expect(openLabel('completed', false)).toBe('Volver a abrir');
+  });
+
+  it('describe lo que Soporte declaró al marcar un paso como no aplica', () => {
+    const mark = (reason_type: 'not_done' | 'not_planned' | null) => ({ reason_type, reason: null, marked_by_name: null, marked_at: null });
+    expect(notApplicableLabel(mark('not_done'))).toBe('No se realizó · se hará después');
+    expect(notApplicableLabel(mark('not_planned'))).toBe('No se va a realizar');
+    expect(notApplicableLabel(mark(null))).toBe('Sin motivo registrado');
+    expect(summaryText({ ...mk('x', 1, 'not_applicable'), not_applicable: mark('not_planned') })).toBe('No se va a realizar');
   });
 });

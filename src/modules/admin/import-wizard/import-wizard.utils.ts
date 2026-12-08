@@ -1,5 +1,5 @@
 import { Paginated, Pagination } from '@core/models/consignee-import.model';
-import { ImportStep, ImportStepStatus, ImportWizardProgress } from '@core/models/import-wizard.model';
+import { ImportStep, ImportStepNotApplicable, ImportStepStatus, ImportWizardProgress } from '@core/models/import-wizard.model';
 
 const LABELS: Record<ImportStepStatus, string> = {
   pending: 'Pendiente', in_progress: 'En curso', completed: 'Completado', not_applicable: 'No aplica',
@@ -94,7 +94,16 @@ export function dependencyTitles(step: ImportStep, steps: ImportStep[]): string[
   return step.depends_on.map((code) => steps.find((s) => s.code === code)?.title ?? code);
 }
 
+/** Qué declaró Soporte al marcar el paso como «No aplica». Las marcas anteriores no guardaron motivo. */
+export function notApplicableLabel(mark: ImportStepNotApplicable | null): string {
+  if (mark?.reason_type === 'not_done') return 'No se realizó · se hará después';
+  if (mark?.reason_type === 'not_planned') return 'No se va a realizar';
+
+  return 'Sin motivo registrado';
+}
+
 export function summaryText(step: ImportStep): string {
+  if (step.status === 'not_applicable') return notApplicableLabel(step.not_applicable);
   const s = step.summary;
   if (!s) return '—';
 

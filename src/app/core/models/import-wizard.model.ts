@@ -18,12 +18,25 @@ export interface ImportStepAccount {
   session_id: number; pending_rows: number;
 }
 
+/** no se realizó (se hará después) | no se va a realizar. */
+export type NotApplicableReasonType = 'not_done' | 'not_planned';
+
+/** Declaración de Soporte de que un paso no aplica: quién, cuándo y por qué. Las marcas anteriores no tienen motivo. */
+export interface ImportStepNotApplicable {
+  reason_type: NotApplicableReasonType | null;
+  reason: string | null;
+  marked_by_name: string | null;
+  marked_at: string | null;
+}
+
 export interface ImportStep {
   code: string;
   order: number;
   title: string;
   description: string;
   status: ImportStepStatus;
+  /** Solo con estado «No aplica». */
+  not_applicable: ImportStepNotApplicable | null;
   depends_on: string[];
   blocked: boolean;
   blocked_reason: string | null;

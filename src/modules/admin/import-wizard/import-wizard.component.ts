@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnDestroy, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Observable, finalize } from 'rxjs';
 import { ImportWizardService } from '@core/services/import-wizard.service';
@@ -9,9 +10,10 @@ import { QdooraAlertService } from '@core/components/alert/alert.service';
 import { ImportStep, ImportWizardOverview } from '@core/models/import-wizard.model';
 import { SharedAlertComponent } from '@shared/alert/alert.component';
 import { ImportWizardRouteData } from './import-wizard.resolver';
+import { NotApplicableDeclaration, NotApplicableDialogComponent } from './not-applicable-dialog/not-applicable-dialog.component';
 import {
   StepBucket, StepFilter, bucketClass, bucketLabel, countByStatus, dependencyTitles, filterSteps, nextStep,
-  openLabel, paginate, progressPercent, segmentWidth, stepBucket, stepLink, summaryText,
+  notApplicableLabel, openLabel, paginate, progressPercent, segmentWidth, stepBucket, stepLink, summaryText,
 } from './import-wizard.utils';
 
 const ALERT = 'import-wizard';
@@ -106,6 +108,9 @@ const FILTERS: { key: StepFilter; label: string }[] = [
                     </td>
                     <td class="px-6 py-1.5 hidden md:table-cell font-bold text-slate-700 text-[11px]">
                       {{ summary(step) }}
+                      @if (step.not_applicable?.reason_type === 'not_done') {
+                        <span class="ml-2 px-2 py-0.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 text-[9px] font-black uppercase tracking-widest">Pendiente de hacer</span>
+                      }
                       @if (step.summary?.review_due) {
                         <span class="ml-2 px-2 py-0.5 rounded-lg bg-red-50 text-red-800 border border-red-200 text-[9px] font-black uppercase tracking-widest">Por revisar</span>
                       }
@@ -127,6 +132,15 @@ const FILTERS: { key: StepFilter; label: string }[] = [
                         <p class="text-xs text-slate-600">{{ step.description }}</p>
                         @if (step.summary && step.summary.last_at) {
                           <p class="mt-1 text-[10px] font-bold text-slate-500">Última ejecución: {{ step.summary.last_at | date: 'dd/MM/yyyy HH:mm' }}</p>
+                        }
+                        @if (step.status === 'not_applicable') {
+                          <p class="mt-2 text-[11px] text-slate-700">
+                            <span class="font-black uppercase tracking-wide">{{ notApplicableText(step) }}</span>
+                            @if (step.not_applicable?.reason) { · {{ step.not_applicable?.reason }} }
+                            @if (step.not_applicable?.marked_by_name) {
+                              <span class="text-slate-500"> — declarado por {{ step.not_applicable?.marked_by_name }}@if (step.not_applicable?.marked_at) { el {{ step.not_applicable?.marked_at | date: 'dd/MM/yyyy HH:mm' }} }</span>
+                            }
+                          </p>
                         }
                         @if (bucketOf(step) === 'blocked') {
                           <p class="mt-2 text-[10px] font-black text-amber-700">{{ step.blocked_reason }} @if (deps(step)) { Depende de: {{ deps(step) }}. }</p>
@@ -220,6 +234,7 @@ export class ImportWizardComponent implements OnDestroy {
   private _notification = inject(NotificationService);
   private _alert = inject(QdooraAlertService);
   private _destroyRef = inject(DestroyRef);
+  private _dialog = inject(MatDialog);
 
   private readonly data = this._route.snapshot.data['wizardData'] as ImportWizardRouteData;
   readonly companyId = this.data.companyId;
@@ -269,6 +284,7 @@ export class ImportWizardComponent implements OnDestroy {
   bucketText(step: ImportStep): string { return bucketLabel(stepBucket(step)); }
   bucketChip(step: ImportStep): string { return bucketClass(stepBucket(step)); }
   summary(step: ImportStep): string { return summaryText(step); }
+  notApplicableText(step: ImportStep): string { return notApplicableLabel(step.not_applicable); }
   deps(step: ImportStep): string { return dependencyTitles(step, this.steps()).join(', '); }
   openText(step: ImportStep): string { return openLabel(step.status, step.repeatable); }
   link(step: ImportStep): (string | number)[] | null { return stepLink(step.code, this.companyId); }
@@ -284,8 +300,13 @@ export class ImportWizardComponent implements OnDestroy {
       : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50';
   }
 
+  /** «No aplica» pide una declaración con motivo: la importación debe iniciarse y completarse. */
   markNotApplicable(step: ImportStep): void {
-    this.apply(this._api.markNotApplicable(this.companyId, step.code), 'Paso marcado como no aplica.');
+    this._dialog.open<NotApplicableDialogComponent, { stepTitle: string }, NotApplicableDeclaration | undefined>(NotApplicableDialogComponent, {
+      data: { stepTitle: step.title }, width: '560px', autoFocus: 'first-tabbable',
+    }).afterClosed().pipe(takeUntilDestroyed(this._destroyRef)).subscribe((declaration) => {
+      if (declaration) this.apply(this._api.markNotApplicable(this.companyId, step.code, declaration), 'Paso declarado como no aplica.');
+    });
   }
 
   unmark(step: ImportStep): void {
