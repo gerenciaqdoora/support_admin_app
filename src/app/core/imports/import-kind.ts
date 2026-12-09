@@ -49,8 +49,8 @@ export interface ImportKind {
   columns: ImportColumn[];
   /** Abre el diálogo propio de la fila y devuelve su referencia. */
   openItem: (ctx: ImportItemDialogContext) => MatDialogRef<unknown>;
-  /** Filtro rápido de «verificar todo» (solo consignatarios). */
-  bulkVerifyCode?: string;
+  /** Advertencias que la pantalla deja verificar en bloque al filtrar por ellas (p. ej. BROKEN_CHARACTERS). */
+  bulkVerifyCodes?: string[];
   /** Si existe, la cabecera muestra la cuenta maestra con esta etiqueta y el aviso de diferencia con el archivo (proveedores). */
   masterAccountLabel?: string;
   /** Nombre de la cuenta maestra y plural del rol, para el aviso y el popup de reasignación. */
@@ -64,6 +64,6 @@ export interface ImportKind {
   rcvDefaultsOperation?: 'purchase' | 'sale';
   /** Si es true, antes de trabajar las filas la pantalla muestra el paso de verificación de la cuenta (auxiliares por cuenta). */
   accountReviewStep?: boolean;
-  /** Texto de la confirmación de «verificar todo» cuando la advertencia no es una sugerencia original → sugerida (auxiliares por cuenta). */
-  bulkVerifyConfirm?: (items: ImportItem[]) => { title: string; message: string; confirmText: string };
+  /** Texto propio de la confirmación por código, cuando la advertencia no es una sugerencia original → sugerida (auxiliares por cuenta, desembolsos). */
+  bulkVerifyConfirm?: Partial<Record<string, (items: ImportItem[]) => { title: string; message: string; confirmText: string }>>;
 }

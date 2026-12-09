@@ -57,20 +57,21 @@ export interface ImportItemDialogData {
               [class]="w.verified ? 'border-emerald-200 bg-emerald-50' : 'border-amber-200 bg-amber-50'">
               <div class="min-w-0">
                 <p class="text-[10px] font-black uppercase tracking-widest" [class]="w.verified ? 'text-emerald-700' : 'text-amber-700'">
-                  {{ w.verified ? 'Corrección verificada' : 'Caracteres corregidos · verifique' }}
+                  {{ w.verified ? 'Corrección verificada' : w.needs_edit ? 'Caracteres sin deducir · corrija el texto' : 'Caracteres corregidos · verifique' }}
                 </p>
                 <p class="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
                   <span class="rounded-lg bg-white/80 border border-slate-200 px-2 py-0.5 font-mono text-slate-500 line-through decoration-red-400">{{ w.original }}</span>
                   <span class="text-slate-400" aria-hidden="true">→</span>
                   <span class="rounded-lg bg-white border border-slate-200 px-2 py-0.5 font-mono font-bold text-slate-900">{{ w.suggested }}</span>
                 </p>
+                @if (!w.verified && w.needs_edit) { <p class="mt-1.5 text-[11px] text-amber-800">Uno o más caracteres (marcados con �) no se pudieron deducir: edite el texto y guarde.</p> }
               </div>
-              @if (!w.verified) {
+              @if (!w.verified && !w.needs_edit) {
                 <button type="button" (click)="verify(w.code)" [disabled]="busy()"
                   class="shrink-0 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-[10px] font-black uppercase tracking-widest transition-all active:scale-95 cursor-pointer disabled:opacity-40">
                   Verificar
                 </button>
-              } @else {
+              } @else if (w.verified) {
                 <svg class="h-5 w-5 shrink-0 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l4 4L19 7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
               }
             </div>

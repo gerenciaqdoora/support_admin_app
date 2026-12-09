@@ -32,7 +32,7 @@ export const SUPPLIER_KIND: ImportKind = {
   api: SupplierImportService,
   parser: SupplierImportParserService,
   issueLabels: SUPPLIER_ISSUE_LABELS,
-  bulkVerifyCode: 'BROKEN_CHARACTERS',
+  bulkVerifyCodes: ['BROKEN_CHARACTERS'],
   columns: [
     { header: 'Código', widthClass: 'w-28', value: (i) => (i as SupplierImportItem).normalized.code ?? '' },
     { header: 'RUT', widthClass: 'w-36', value: (i) => formatRut((i as SupplierImportItem).normalized.rut) },

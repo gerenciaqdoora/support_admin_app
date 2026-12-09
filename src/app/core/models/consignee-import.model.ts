@@ -7,6 +7,8 @@ export type SkipReason = 'inactive' | 'already_consignee' | 'branch_discarded' |
 export interface ImportIssue { code: string; field: string | null; message: string; }
 export interface ImportWarning extends ImportIssue {
   level: 'warning'; original: string; suggested: string;
+  /** Caracteres dañados que no se pudieron deducir: no se verifica, se corrige editando la fila. */
+  needs_edit?: boolean;
   verified: boolean; verified_by: number | null; verified_at: string | null; bulk: boolean;
 }
 export interface ImportInfo { code: string; level: 'info'; field: null; message: string; }

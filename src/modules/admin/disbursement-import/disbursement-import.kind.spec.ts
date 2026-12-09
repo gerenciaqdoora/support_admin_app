@@ -17,7 +17,7 @@ describe('DISBURSEMENT_KIND', () => {
   it('muestra la cuenta maestra Desembolso y verifica en bloque los vínculos a existentes', () => {
     expect(DISBURSEMENT_KIND.masterAccountLabel).toBe('Cuenta maestra Desembolso');
     expect(DISBURSEMENT_KIND.masterName).toBe('Desembolso');
-    expect(DISBURSEMENT_KIND.bulkVerifyCode).toBe('CONCEPT_EXISTS');
+    expect(DISBURSEMENT_KIND.bulkVerifyCodes).toEqual(['BROKEN_CHARACTERS', 'CONCEPT_EXISTS']);
     expect(DISBURSEMENT_KIND.accountReviewStep).toBeUndefined();
   });
 
@@ -29,7 +29,7 @@ describe('DISBURSEMENT_KIND', () => {
   it('el texto de la confirmación en bloque nombra los auxiliares existentes', () => {
     const items = [{ warnings: [{ code: 'CONCEPT_EXISTS', verified: false, original: 'CAJA CHICA' }] }] as never[];
 
-    const confirm = DISBURSEMENT_KIND.bulkVerifyConfirm?.(items);
+    const confirm = DISBURSEMENT_KIND.bulkVerifyConfirm?.['CONCEPT_EXISTS']?.(items);
 
     expect(confirm?.title).toBe('¿Vincular a los auxiliares existentes?');
     expect(confirm?.message).toContain('1 filas');

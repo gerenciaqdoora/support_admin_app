@@ -37,13 +37,15 @@ export const ACCOUNT_AUXILIARY_KIND: ImportKind = {
   api: AccountAuxiliaryImportService,
   parser: AccountAuxiliaryParserService,
   issueLabels: ACCOUNT_AUXILIARY_ISSUE_LABELS,
-  bulkVerifyCode: 'AUXILIARY_TO_CREATE',
-  bulkVerifyConfirm: (items) => ({
-    title: '¿Crear las fichas básicas?',
-    message: `Se crearán ${items.length} fichas básicas, sin roles, con su documento y su código SIGAD. Ejemplos: ${items.slice(0, 3)
-      .flatMap((i) => i.warnings.filter((w) => !w.verified).map((w) => w.suggested)).join(' · ')}`,
-    confirmText: 'Crear fichas',
-  }),
+  bulkVerifyCodes: ['BROKEN_CHARACTERS', 'AUXILIARY_TO_CREATE'],
+  bulkVerifyConfirm: {
+    AUXILIARY_TO_CREATE: (items) => ({
+      title: '¿Crear las fichas básicas?',
+      message: `Se crearán ${items.length} fichas básicas, sin roles, con su documento y su código SIGAD. Ejemplos: ${items.slice(0, 3)
+        .flatMap((i) => i.warnings.filter((w) => w.code === 'AUXILIARY_TO_CREATE' && !w.verified).map((w) => w.suggested)).join(' · ')}`,
+      confirmText: 'Crear fichas',
+    }),
+  },
   columns: [
     { header: 'Código', widthClass: 'w-28', value: (i) => (i as AccountAuxiliaryItem).normalized.code ?? '' },
     { header: 'Documento', widthClass: 'w-44', value: (i) => documentText(i as AccountAuxiliaryItem) },

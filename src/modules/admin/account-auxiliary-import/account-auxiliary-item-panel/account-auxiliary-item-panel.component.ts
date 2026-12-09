@@ -124,9 +124,11 @@ export interface AccountAuxiliaryItemDialogData {
             </section>
           } @else if (w.code === 'BROKEN_CHARACTERS') {
             <section class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 space-y-2" aria-label="Caracteres corregidos">
-              <p class="text-[10px] font-black uppercase tracking-widest text-amber-700">{{ w.verified ? 'Corrección verificada' : 'Caracteres corregidos · verifique' }}</p>
+              <p class="text-[10px] font-black uppercase tracking-widest text-amber-700">{{ w.verified ? 'Corrección verificada' : w.needs_edit ? 'Caracteres sin deducir · corrija el texto' : 'Caracteres corregidos · verifique' }}</p>
               <p class="text-xs"><span class="font-mono line-through text-slate-500">{{ w.original }}</span> → <span class="font-mono font-bold text-slate-900">{{ w.suggested }}</span></p>
-              @if (!w.verified) {
+              @if (!w.verified && w.needs_edit) {
+                <p class="text-[11px] text-amber-800">Uno o más caracteres (marcados con �) no se pudieron deducir: edite el nombre y guarde.</p>
+              } @else if (!w.verified) {
                 <button type="button" (click)="verify(w.code)" [disabled]="busy()"
                   class="px-4 py-2 rounded-xl bg-amber-600 text-white text-[10px] font-black uppercase tracking-widest cursor-pointer disabled:cursor-not-allowed disabled:opacity-40">Verificar</button>
               }

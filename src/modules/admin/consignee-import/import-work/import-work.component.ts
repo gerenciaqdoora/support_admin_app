@@ -46,7 +46,7 @@ const STATUSES: ImportItemStatus[] = ['ready', 'pending', 'edited', 'skipped', '
           <input id="search-filter" (input)="setSearch($any($event.target).value)" placeholder="Buscar..."
             class="bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 text-[11px] font-black text-slate-700 min-h-[44px] outline-none focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all" />
         </div>
-        @if (!readOnly() && kind.bulkVerifyCode && issue() === kind.bulkVerifyCode && rows().length) {
+        @if (!readOnly() && canBulkVerify() && rows().length) {
           <button type="button" (click)="bulkVerify()"
             class="px-4 py-2.5 min-h-[44px] rounded-2xl bg-amber-600 hover:bg-amber-500 text-white text-[10px] font-black uppercase tracking-widest transition-all active:scale-95 cursor-pointer">
             Verificar todas las filas de este filtro ({{ pagination()?.length ?? 0 }})
@@ -236,9 +236,17 @@ export class ImportWorkComponent {
     });
   }
 
+  /** El filtro de problema vigente es una advertencia que esta importación deja verificar en bloque. */
+  canBulkVerify(): boolean {
+    const issue = this.issue();
+
+    return !!issue && (this.kind.bulkVerifyCodes ?? []).includes(issue);
+  }
+
   private confirmBulk(items: ImportItem[]): void {
-    const sample = items.slice(0, 3).flatMap((r) => r.warnings.filter((w) => !w.verified).map((w) => `${w.original} → ${w.suggested}`));
-    const custom = this.kind.bulkVerifyConfirm?.(items);
+    const code = this.issue() ?? '';
+    const sample = items.slice(0, 3).flatMap((r) => r.warnings.filter((w) => w.code === code && !w.verified).map((w) => `${w.original} → ${w.suggested}`));
+    const custom = this.kind.bulkVerifyConfirm?.[code]?.(items);
     this._confirm.confirm({
       title: custom?.title ?? '¿Verificar en bloque?',
       message: custom?.message ?? `Se darán por correctas las sugerencias de ${items.length} filas. Ejemplos: ${sample.join(' · ')}`,
@@ -246,7 +254,7 @@ export class ImportWorkComponent {
       tone: 'primary',
     }).subscribe((ok) => {
       if (!ok) return;
-      this._api.bulkVerify(this.companyId(), this.session().id, this.kind.bulkVerifyCode ?? '', items.map((r) => r.id)).subscribe({
+      this._api.bulkVerify(this.companyId(), this.session().id, code, items.map((r) => r.id)).subscribe({
         next: (r) => { this._notification.success(`${r.verified} filas verificadas.`); this.setIssue(''); this.changed.emit(); },
         error: (err) => this._notification.error(err?.error?.message ?? 'No se pudo verificar en bloque.'),
       });

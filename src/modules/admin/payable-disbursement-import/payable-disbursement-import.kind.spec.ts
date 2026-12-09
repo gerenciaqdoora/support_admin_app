@@ -17,7 +17,7 @@ describe('PAYABLE_DISBURSEMENT_KIND', () => {
   it('muestra la cuenta maestra Desembolso por pagar y verifica en bloque la creación de fichas', () => {
     expect(PAYABLE_DISBURSEMENT_KIND.masterAccountLabel).toBe('Cuenta maestra Desembolso por pagar');
     expect(PAYABLE_DISBURSEMENT_KIND.masterName).toBe('Desembolso por pagar');
-    expect(PAYABLE_DISBURSEMENT_KIND.bulkVerifyCode).toBe('AUXILIARY_TO_CREATE');
+    expect(PAYABLE_DISBURSEMENT_KIND.bulkVerifyCodes).toEqual(['BROKEN_CHARACTERS', 'AUXILIARY_TO_CREATE']);
   });
 
   it('lista código, documento (el de la ficha cruzada si el archivo no lo trae) y nombre', () => {

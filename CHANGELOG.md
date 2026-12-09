@@ -4,6 +4,8 @@ Todos los cambios notables de este proyecto serán documentados en este archivo.
 
 ---
 
+- [2026-12-09] feat(importaciones): verificar en bloque los caracteres corregidos también en desembolsos, desembolsos por pagar y auxiliares por cuenta; sin botón Verificar cuando la advertencia exige editar
+
 - [2026-12-08] feat(importaciones): diálogo de declaración de «No aplica» con motivo obligatorio y detalle de lo declarado en el asistente
 
 - [2026-12-08] feat(importaciones): pausa con filas en solo lectura, alerta por revisar, cerrar definitivamente y diálogos que detallan lo que se elimina

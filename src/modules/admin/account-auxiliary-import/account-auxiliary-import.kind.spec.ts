@@ -3,7 +3,7 @@ import { ACCOUNT_AUXILIARY_KIND } from './account-auxiliary-import.kind';
 describe('ACCOUNT_AUXILIARY_KIND', () => {
   it('declara el paso de verificación y verifica en bloque la creación de fichas', () => {
     expect(ACCOUNT_AUXILIARY_KIND.accountReviewStep).toBe(true);
-    expect(ACCOUNT_AUXILIARY_KIND.bulkVerifyCode).toBe('AUXILIARY_TO_CREATE');
+    expect(ACCOUNT_AUXILIARY_KIND.bulkVerifyCodes).toEqual(['BROKEN_CHARACTERS', 'AUXILIARY_TO_CREATE']);
     expect(ACCOUNT_AUXILIARY_KIND.columns.map((c) => c.header)).toEqual(['Código', 'Documento', 'Nombre']);
   });
 
@@ -12,7 +12,7 @@ describe('ACCOUNT_AUXILIARY_KIND', () => {
       warnings: [{ code: 'AUXILIARY_TO_CREATE', verified: false, suggested: 'RUT 12345678-5 · JUAN PEREZ · persona natural' }],
     }] as never[];
 
-    const confirm = ACCOUNT_AUXILIARY_KIND.bulkVerifyConfirm?.(items);
+    const confirm = ACCOUNT_AUXILIARY_KIND.bulkVerifyConfirm?.['AUXILIARY_TO_CREATE']?.(items);
 
     expect(confirm?.title).toBe('¿Crear las fichas básicas?');
     expect(confirm?.message).toContain('1 fichas básicas, sin roles');

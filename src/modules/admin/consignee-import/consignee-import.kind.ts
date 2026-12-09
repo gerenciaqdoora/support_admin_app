@@ -26,7 +26,7 @@ export const CONSIGNEE_KIND: ImportKind = {
   api: ConsigneeImportService,
   parser: ConsigneeImportParserService,
   issueLabels: { ...ISSUE_LABELS, CODE_IN_USE: 'Código de otro auxiliar' },
-  bulkVerifyCode: 'BROKEN_CHARACTERS',
+  bulkVerifyCodes: ['BROKEN_CHARACTERS'],
   masterAccountLabel: 'Cuenta maestra Cliente Nacional',
   masterName: 'Cliente Nacional',
   memberLabelPlural: 'clientes',

@@ -23,13 +23,15 @@ export const DISBURSEMENT_KIND: ImportKind = {
   api: DisbursementImportService,
   parser: DisbursementImportParserService,
   issueLabels: ACCOUNT_AUXILIARY_ISSUE_LABELS,
-  bulkVerifyCode: 'CONCEPT_EXISTS',
-  bulkVerifyConfirm: (items) => ({
-    title: '¿Vincular a los auxiliares existentes?',
-    message: `Se vincularán ${items.length} filas a auxiliares que ya existen con el mismo nombre, sin modificarlos, y se les agregará su código SIGAD. Ejemplos: ${items.slice(0, 3)
-      .flatMap((i) => i.warnings.filter((w) => !w.verified).map((w) => w.original)).join(' · ')}`,
-    confirmText: 'Vincular',
-  }),
+  bulkVerifyCodes: ['BROKEN_CHARACTERS', 'CONCEPT_EXISTS'],
+  bulkVerifyConfirm: {
+    CONCEPT_EXISTS: (items) => ({
+      title: '¿Vincular a los auxiliares existentes?',
+      message: `Se vincularán ${items.length} filas a auxiliares que ya existen con el mismo nombre, sin modificarlos, y se les agregará su código SIGAD. Ejemplos: ${items.slice(0, 3)
+        .flatMap((i) => i.warnings.filter((w) => w.code === 'CONCEPT_EXISTS' && !w.verified).map((w) => w.original)).join(' · ')}`,
+      confirmText: 'Vincular',
+    }),
+  },
   columns: [
     { header: 'Código', widthClass: 'w-28', value: (i) => (i as AccountAuxiliaryItem).normalized.code ?? '' },
     { header: 'Nombre', value: (i) => (i as AccountAuxiliaryItem).normalized.name ?? '' },
