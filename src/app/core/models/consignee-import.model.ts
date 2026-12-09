@@ -1,3 +1,4 @@
+import type { ImportReimport } from '../imports/reimport';
 import type { AccountCheck } from './supplier-import.model';
 
 export type ImportItemStatus = 'pending' | 'edited' | 'ready' | 'skipped' | 'imported' | 'failed';
@@ -55,6 +56,8 @@ export interface ConsigneeImportSession {
   can_close: boolean;
   /** Aún no se ejecutó nunca: la primera ejecución pide confirmar que la sesión queda definitiva. */
   first_execution: boolean;
+  /** Sesión completada con otro tipo de auxiliar que el que exige hoy la maestra: se puede abrir una nueva. */
+  reimport?: ImportReimport | null;
   /** Solo lo trae la importación de proveedores: cuenta maestra frente a la cuenta mayor del archivo. */
   account_check?: AccountCheck;
   /** Solo la importación de auxiliares por cuenta: verificación de la cuenta frente al archivo (paso intermedio). */

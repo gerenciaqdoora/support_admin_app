@@ -33,6 +33,11 @@ describe('import-wizard.utils', () => {
     expect(stepLink('desconocido', 5)).toBeNull();
   });
 
+  it('un paso por reimportar ofrece Reimportar', () => {
+    expect(openLabel('pending', false, true)).toBe('Reimportar');
+    expect(openLabel('pending', false, false)).toBe('Iniciar');
+  });
+
   it('rotula la acción principal según el estado', () => {
     expect(openLabel('pending')).toBe('Iniciar');
     expect(openLabel('in_progress')).toBe('Continuar');

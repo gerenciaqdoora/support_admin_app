@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, OnDestroy, computed, in
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, concatMap, filter, finalize, from, interval, of, switchMap, takeWhile, tap, toArray } from 'rxjs';
+import { reimportText } from '@core/imports/reimport';
 import { ImportKind } from '@core/imports/import-kind';
 import { NotificationService } from '@core/services/notification.service';
 import { QdooraAlertService } from '@core/components/alert/alert.service';
@@ -218,10 +219,11 @@ interface RunState { base: RunBase; startedAt: number; finishedAt: number | null
                 <p>Se eliminaron los archivos y filas de esta sesión.</p>
               } @else {
                 <p>Importadas: {{ session()?.counts?.imported ?? 0 }} · Omitidas: {{ session()?.counts?.skipped ?? 0 }}</p>
+                @if (session()?.reimport) { <p class="text-amber-800 font-bold">{{ reimportNote() }}</p> }
                 <button (click)="download('original')" [disabled]="!session()?.has_backup?.original" class="cursor-pointer disabled:cursor-not-allowed px-4 py-2 rounded-xl border font-bold disabled:opacity-40">Descargar archivo original</button>
                 <button (click)="download('snapshot')" [disabled]="!session()?.has_backup?.snapshot" class="ml-2 cursor-pointer disabled:cursor-not-allowed px-4 py-2 rounded-xl border font-bold disabled:opacity-40">Descargar registro de la sesión</button>
               }
-              @if (session()?.status === 'aborted' || kind.accountReviewStep) {
+              @if (session()?.status === 'aborted' || kind.accountReviewStep || session()?.reimport) {
                 <button (click)="startOver()" class="ml-2 px-4 py-2 rounded-xl bg-blue-600 text-white font-bold">Nueva importación</button>
               }
             </div>
@@ -667,6 +669,9 @@ export class ConsigneeImportComponent implements OnDestroy {
       error: (err) => this._notification.error(err?.error?.message ?? 'No se pudo obtener el respaldo.'),
     });
   }
+
+  /** La sesión cerrada se importó con otro tipo de auxiliar: se puede abrir una nueva. */
+  reimportNote(): string { return reimportText(this.session()?.reimport); }
 
   startOver(): void {
     this.run.set(null);

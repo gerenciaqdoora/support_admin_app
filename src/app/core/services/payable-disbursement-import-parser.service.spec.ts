@@ -15,12 +15,11 @@ describe('PayableDisbursementImportParserService', () => {
     expect(parsed.rows[0].columns).toEqual({ code: '230', name: 'A & A BROKERS', rut: null, account_code: '2101030' });
   });
 
-  it('acepta una columna Rut opcional: la cuenta exige auxiliares con RUT', () => {
+  it('rechaza un archivo con columna Rut: los desembolsos por pagar son de concepto', () => {
     const parsed = adapt([['Cuenta Mayor:', 2101030], ['Código', 'Descripción', 'Rut'], [1, 'X', '12345678-5']]);
 
-    expect(parsed.errors).toEqual([]);
-    expect(parsed.rows[0].columns['rut']).toBe('12345678-5');
-    expect(parsed.signature).toBe('DESEMBOLSOS_V1');
+    expect(parsed.errors[0]).toContain('no debe traer la columna Rut');
+    expect(parsed.rows).toEqual([]);
   });
 
   it('conserva los errores del lector base', () => {

@@ -1,3 +1,5 @@
+import type { ImportReimport } from '../imports/reimport';
+
 export type ImportStepStatus = 'pending' | 'in_progress' | 'completed' | 'not_applicable';
 
 export interface ImportStepSummary {
@@ -45,6 +47,8 @@ export interface ImportStep {
   repeatable: boolean;
   /** Solo los pasos repetibles: cuentas con sesiones de importación. */
   accounts: ImportStepAccount[];
+  /** Paso por reimportar: la maestra cambió de tipo de auxiliar desde que se completó. */
+  reimport?: ImportReimport | null;
 }
 
 export interface ImportWizardProgress {

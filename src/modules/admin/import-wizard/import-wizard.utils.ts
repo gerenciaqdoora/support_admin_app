@@ -29,8 +29,9 @@ const STEP_ROUTES: Record<string, (companyId: number) => (string | number)[]> = 
 
 export function statusLabel(status: ImportStepStatus): string { return LABELS[status]; }
 export function statusClass(status: ImportStepStatus): string { return CLASSES[status]; }
-/** En un paso repetible, con actividad se importa otra cuenta (no se «vuelve a abrir»). */
-export function openLabel(status: ImportStepStatus, repeatable = false): string {
+/** En un paso repetible, con actividad se importa otra cuenta (no se «vuelve a abrir»). Un paso por reimportar se reimporta. */
+export function openLabel(status: ImportStepStatus, repeatable = false, reimport = false): string {
+  if (reimport) return 'Reimportar';
   return repeatable && (status === 'in_progress' || status === 'completed') ? 'Importar otra cuenta' : OPEN_LABELS[status];
 }
 

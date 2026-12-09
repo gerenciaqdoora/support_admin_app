@@ -8,6 +8,7 @@ import { ImportWizardService } from '@core/services/import-wizard.service';
 import { NotificationService } from '@core/services/notification.service';
 import { QdooraAlertService } from '@core/components/alert/alert.service';
 import { ImportStep, ImportWizardOverview } from '@core/models/import-wizard.model';
+import { reimportText } from '@core/imports/reimport';
 import { SharedAlertComponent } from '@shared/alert/alert.component';
 import { ImportWizardRouteData } from './import-wizard.resolver';
 import { NotApplicableDeclaration, NotApplicableDialogComponent } from './not-applicable-dialog/not-applicable-dialog.component';
@@ -142,6 +143,9 @@ const FILTERS: { key: StepFilter; label: string }[] = [
                             }
                           </p>
                         }
+                        @if (step.reimport) {
+                          <p class="mt-2 text-[11px] font-bold text-amber-800">{{ reimportNote(step) }}</p>
+                        }
                         @if (bucketOf(step) === 'blocked') {
                           <p class="mt-2 text-[10px] font-black text-amber-700">{{ step.blocked_reason }} @if (deps(step)) { Depende de: {{ deps(step) }}. }</p>
                         }
@@ -172,7 +176,7 @@ const FILTERS: { key: StepFilter; label: string }[] = [
                             <button type="button" (click)="unmarkFinished(step)" [disabled]="busy()"
                               class="mr-4 text-[10px] font-black uppercase tracking-widest text-slate-500 hover:text-slate-800 hover:underline cursor-pointer disabled:opacity-40">Reabrir</button>
                           }
-                          @if (step.status === 'pending') {
+                          @if (step.status === 'pending' && !step.reimport) {
                             <button type="button" (click)="markNotApplicable(step)" [disabled]="busy()"
                               class="text-[10px] font-black uppercase tracking-widest text-slate-500 hover:text-slate-800 hover:underline cursor-pointer disabled:opacity-40">Marcar como no aplica</button>
                           } @else if (step.status === 'not_applicable') {
@@ -286,7 +290,8 @@ export class ImportWizardComponent implements OnDestroy {
   summary(step: ImportStep): string { return summaryText(step); }
   notApplicableText(step: ImportStep): string { return notApplicableLabel(step.not_applicable); }
   deps(step: ImportStep): string { return dependencyTitles(step, this.steps()).join(', '); }
-  openText(step: ImportStep): string { return openLabel(step.status, step.repeatable); }
+  openText(step: ImportStep): string { return openLabel(step.status, step.repeatable, !!step.reimport); }
+  reimportNote(step: ImportStep): string { return reimportText(step.reimport); }
   link(step: ImportStep): (string | number)[] | null { return stepLink(step.code, this.companyId); }
   isOpen(code: string): boolean { return this.expanded() === code; }
   setFilter(key: StepFilter): void { this.filter.set(key); this.page.set(0); }
