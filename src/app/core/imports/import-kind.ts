@@ -51,6 +51,8 @@ export interface ImportKind {
   openItem: (ctx: ImportItemDialogContext) => MatDialogRef<unknown>;
   /** Advertencias que la pantalla deja verificar en bloque al filtrar por ellas (p. ej. BROKEN_CHARACTERS). */
   bulkVerifyCodes?: string[];
+  /** Rótulo del botón por código cuando «verificar» no es la palabra justa (p. ej. «Ya existe: confirme» → «Confirmar todas»). Por defecto: «Verificar todas las filas de este filtro». */
+  bulkVerifyLabels?: Partial<Record<string, string>>;
   /** Si existe, la cabecera muestra la cuenta maestra con esta etiqueta y el aviso de diferencia con el archivo (proveedores). */
   masterAccountLabel?: string;
   /** Nombre de la cuenta maestra y plural del rol, para el aviso y el popup de reasignación. */

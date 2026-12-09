@@ -49,7 +49,7 @@ const STATUSES: ImportItemStatus[] = ['ready', 'pending', 'edited', 'skipped', '
         @if (!readOnly() && canBulkVerify() && rows().length) {
           <button type="button" (click)="bulkVerify()"
             class="px-4 py-2.5 min-h-[44px] rounded-2xl bg-amber-600 hover:bg-amber-500 text-white text-[10px] font-black uppercase tracking-widest transition-all active:scale-95 cursor-pointer">
-            Verificar todas las filas de este filtro ({{ pagination()?.length ?? 0 }})
+            {{ bulkVerifyLabel() }} ({{ pagination()?.length ?? 0 }})
           </button>
         }
         @if (canSkipFiltered()) {
@@ -234,6 +234,11 @@ export class ImportWorkComponent {
       next: (items) => this.confirmBulk(items),
       error: () => this._notification.error('No se pudieron reunir las filas del filtro.'),
     });
+  }
+
+  /** Texto del botón en bloque: cada importación puede rotularlo por problema; por defecto «Verificar todas las filas de este filtro». */
+  bulkVerifyLabel(): string {
+    return this.kind.bulkVerifyLabels?.[this.issue() ?? ''] ?? 'Verificar todas las filas de este filtro';
   }
 
   /** El filtro de problema vigente es una advertencia que esta importación deja verificar en bloque. */

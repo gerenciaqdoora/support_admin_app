@@ -3,7 +3,7 @@ import { ImportKind } from '@core/imports/import-kind';
 import { AccountAuxiliaryItem } from '@core/models/account-auxiliary-import.model';
 import { PayableDisbursementImportParserService } from '@core/services/payable-disbursement-import-parser.service';
 import { PayableDisbursementImportService } from '@core/services/payable-disbursement-import.service';
-import { conceptExistsConfirm } from '../disbursement-import/disbursement-import.kind';
+import { conceptExistsBulkLabels, conceptExistsConfirm } from '../disbursement-import/disbursement-import.kind';
 import { AccountAuxiliaryItemDialogData, AccountAuxiliaryItemPanelComponent } from '../account-auxiliary-import/account-auxiliary-item-panel/account-auxiliary-item-panel.component';
 
 /** Importación de Desembolsos por pagar: auxiliares de concepto (sin RUT) asociados a la cuenta maestra Desembolso por pagar, desde el archivo de SIGAD. */
@@ -25,6 +25,7 @@ export const PAYABLE_DISBURSEMENT_KIND: ImportKind = {
   parser: PayableDisbursementImportParserService,
   issueLabels: ACCOUNT_AUXILIARY_ISSUE_LABELS,
   bulkVerifyCodes: ['BROKEN_CHARACTERS', 'CONCEPT_EXISTS'],
+  bulkVerifyLabels: conceptExistsBulkLabels,
   bulkVerifyConfirm: {
     CONCEPT_EXISTS: conceptExistsConfirm,
   },

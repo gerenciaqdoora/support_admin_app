@@ -13,6 +13,9 @@ export const conceptExistsConfirm = (items: ImportItem[]) => ({
   confirmText: 'Vincular',
 });
 
+/** Rótulo del botón en bloque de CONCEPT_EXISTS: aquí no se «verifica» un texto, se confirma el vínculo (Desembolsos y Desembolsos por pagar). */
+export const conceptExistsBulkLabels: Partial<Record<string, string>> = { CONCEPT_EXISTS: 'Confirmar todas' };
+
 /** Importación de Desembolsos: auxiliares de concepto asociados a la cuenta maestra Desembolso, desde el archivo de SIGAD. */
 export const DISBURSEMENT_KIND: ImportKind = {
   key: 'disbursements',
@@ -32,6 +35,7 @@ export const DISBURSEMENT_KIND: ImportKind = {
   parser: DisbursementImportParserService,
   issueLabels: ACCOUNT_AUXILIARY_ISSUE_LABELS,
   bulkVerifyCodes: ['BROKEN_CHARACTERS', 'CONCEPT_EXISTS'],
+  bulkVerifyLabels: conceptExistsBulkLabels,
   bulkVerifyConfirm: {
     CONCEPT_EXISTS: conceptExistsConfirm,
   },

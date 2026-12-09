@@ -19,6 +19,7 @@ describe('PAYABLE_DISBURSEMENT_KIND', () => {
     expect(PAYABLE_DISBURSEMENT_KIND.masterAccountLabel).toBe('Cuenta maestra Desembolso por pagar');
     expect(PAYABLE_DISBURSEMENT_KIND.masterName).toBe('Desembolso por pagar');
     expect(PAYABLE_DISBURSEMENT_KIND.bulkVerifyCodes).toEqual(['BROKEN_CHARACTERS', 'CONCEPT_EXISTS']);
+    expect(PAYABLE_DISBURSEMENT_KIND.bulkVerifyLabels?.['CONCEPT_EXISTS']).toBe('Confirmar todas');
     expect(PAYABLE_DISBURSEMENT_KIND.bulkVerifyConfirm?.['CONCEPT_EXISTS']).toBe(conceptExistsConfirm);
   });
 

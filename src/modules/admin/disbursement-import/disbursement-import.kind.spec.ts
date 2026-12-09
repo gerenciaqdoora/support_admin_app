@@ -18,6 +18,8 @@ describe('DISBURSEMENT_KIND', () => {
     expect(DISBURSEMENT_KIND.masterAccountLabel).toBe('Cuenta maestra Desembolso');
     expect(DISBURSEMENT_KIND.masterName).toBe('Desembolso');
     expect(DISBURSEMENT_KIND.bulkVerifyCodes).toEqual(['BROKEN_CHARACTERS', 'CONCEPT_EXISTS']);
+    expect(DISBURSEMENT_KIND.bulkVerifyLabels?.['CONCEPT_EXISTS']).toBe('Confirmar todas');
+    expect(DISBURSEMENT_KIND.bulkVerifyLabels?.['BROKEN_CHARACTERS']).toBeUndefined();
     expect(DISBURSEMENT_KIND.accountReviewStep).toBeUndefined();
   });
 
