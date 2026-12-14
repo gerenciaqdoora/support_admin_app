@@ -268,8 +268,13 @@ export class AccountAuxiliaryItemPanelComponent {
   skip(): void { this.run(this._api.skipItem(this.data.companyId, this.item().id), 'Fila omitida.'); }
   restore(): void { this.run(this._api.restoreItem(this.data.companyId, this.item().id), 'Fila restaurada.'); }
 
-  /** Guardar sin resolución elimina cualquier resolución previa: el servidor solo conserva la que llega en el mismo guardado. */
+  /**
+   * Cada guardado reenvía la resolución vigente de la fila: el servidor solo conserva la que llega en el mismo guardado, y sin ella
+   * "Guardar" borraba la ficha nueva ya confirmada y el error volvía. Si el usuario cambió código, nombre o documento, el servidor
+   * la descarta solo porque su huella ya no calza.
+   */
   private persist(message: string, closeOnSuccess = true, resolution?: RowResolution): void {
+    resolution ??= this.item().normalized.resolution ?? undefined;
     const raw = this.form.getRawValue();
     const normalized: NormalizedAccountAuxiliary = {
       code: raw.code?.trim() || null, name: raw.name?.trim() || null, rut: raw.rut?.trim() || null,

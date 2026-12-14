@@ -18,6 +18,8 @@ export interface ImportStepAccount {
   imported: number; status: string; last_at: string | null;
   /** Sesión de la cuenta (una por cuenta) y sus filas por retomar. */
   session_id: number; pending_rows: number;
+  /** Archivo de la última sesión de la cuenta. */
+  file_name?: string | null;
 }
 
 /** no se realizó (se hará después) | no se va a realizar. */

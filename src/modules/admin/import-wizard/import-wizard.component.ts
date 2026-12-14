@@ -290,7 +290,7 @@ export class ImportWizardComponent implements OnDestroy {
   summary(step: ImportStep): string { return summaryText(step); }
   notApplicableText(step: ImportStep): string { return notApplicableLabel(step.not_applicable); }
   deps(step: ImportStep): string { return dependencyTitles(step, this.steps()).join(', '); }
-  openText(step: ImportStep): string { return openLabel(step.status, step.repeatable, !!step.reimport); }
+  openText(step: ImportStep): string { return openLabel(step.status, step.repeatable, !!step.reimport, step.code); }
   reimportNote(step: ImportStep): string { return reimportText(step.reimport); }
   link(step: ImportStep): (string | number)[] | null { return stepLink(step.code, this.companyId); }
   isOpen(code: string): boolean { return this.expanded() === code; }

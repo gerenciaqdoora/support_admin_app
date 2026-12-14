@@ -25,14 +25,21 @@ const STEP_ROUTES: Record<string, (companyId: number) => (string | number)[]> = 
   disbursements: (companyId) => ['/admin/disbursement-import', companyId],
   payable_disbursements: (companyId) => ['/admin/payable-disbursement-import', companyId],
   account_auxiliaries: (companyId) => ['/admin/account-auxiliary-import', companyId],
+  transfer_book: (companyId) => ['/admin/transfer-book-import', companyId],
+  sale_book: (companyId) => ['/admin/sale-book-import', companyId],
 };
 
 export function statusLabel(status: ImportStepStatus): string { return LABELS[status]; }
 export function statusClass(status: ImportStepStatus): string { return CLASSES[status]; }
-/** En un paso repetible, con actividad se importa otra cuenta (no se «vuelve a abrir»). Un paso por reimportar se reimporta. */
-export function openLabel(status: ImportStepStatus, repeatable = false, reimport = false): string {
+/** Pasos repetibles por mes (libros de SIGAD): con actividad se importa otro mes y no otra cuenta. */
+const MONTHLY_STEPS = ['transfer_book', 'sale_book'];
+
+/** En un paso repetible, con actividad se importa otra cuenta u otro mes (no se «vuelve a abrir»). Un paso por reimportar se reimporta. */
+export function openLabel(status: ImportStepStatus, repeatable = false, reimport = false, code?: string): string {
   if (reimport) return 'Reimportar';
-  return repeatable && (status === 'in_progress' || status === 'completed') ? 'Importar otra cuenta' : OPEN_LABELS[status];
+  if (repeatable && (status === 'in_progress' || status === 'completed')) return code && MONTHLY_STEPS.includes(code) ? 'Importar otro mes' : 'Importar otra cuenta';
+
+  return OPEN_LABELS[status];
 }
 
 export function stepLink(code: string, companyId: number): (string | number)[] | null {

@@ -35,6 +35,8 @@ export interface ConsigneeImportItem {
 }
 
 export interface ConsigneeImportSession {
+  /** Solo los libros de SIGAD: mes (AAAA-MM) de la sesión. */
+  period?: string | null;
   id: number; status: ImportSessionStatus; file_name: string | null; total_rows: number | null; format_code: string;
   created_at: string; user_name: string | null;
   counts: Partial<Record<ImportItemStatus, number>>; issues: Record<string, number>;
@@ -89,11 +91,17 @@ export interface Paginated<T> { records: T[]; pagination: Pagination; }
 
 export interface ImportItemFilters { status?: ImportItemStatus | null; issue?: string | null; search?: string | null; group_key?: string | null; page: number; size: number; }
 
-export interface ParsedSigadRow { row_number: number; columns: Record<string, string | null>; }
+/** Celda enviada al servidor: texto o, en los libros de SIGAD, las líneas de un comprobante. */
+export type ParsedCell = string | null | Record<string, string | null>[];
+export interface ParsedSigadRow { row_number: number; columns: Record<string, ParsedCell>; }
 export interface ParsedSigadFile {
   signature: string; headers: Record<string, string>; rows: ParsedSigadRow[]; errors: string[]; inactive: number;
   /** Solo los archivos por cuenta: la cuenta mayor de la celda «Cuenta Mayor:» y si el archivo trae columna Rut. */
   account_code?: string; has_rut_column?: boolean;
+  /** Solo los libros de SIGAD: meses (AAAA-MM) presentes en el archivo y el elegido por Soporte. */
+  periods?: string[]; period?: string;
+  /** Solo el libro de ventas: documentos por mes de su fecha (para proponer el periodo). */
+  periodCounts?: Record<string, number>;
 }
 
 export interface AnnexMunicipality { id: number; code: string; name: string; }

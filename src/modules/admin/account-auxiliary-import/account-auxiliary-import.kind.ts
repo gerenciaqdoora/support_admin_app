@@ -34,6 +34,7 @@ export const ACCOUNT_AUXILIARY_KIND: ImportKind = {
   searchLabel: 'Buscar por código, documento o nombre',
   memberLabelPlural: 'auxiliares',
   accountReviewStep: true,
+  showImportedAccounts: true,
   api: AccountAuxiliaryImportService,
   parser: AccountAuxiliaryParserService,
   issueLabels: ACCOUNT_AUXILIARY_ISSUE_LABELS,

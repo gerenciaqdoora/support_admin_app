@@ -5,6 +5,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, concatMap, filter, finalize, from, interval, of, switchMap, takeWhile, tap, toArray } from 'rxjs';
 import { reimportText } from '@core/imports/reimport';
 import { ImportKind } from '@core/imports/import-kind';
+import { proposedPeriod } from '@core/imports/sigad-libro-v1';
 import { NotificationService } from '@core/services/notification.service';
 import { QdooraAlertService } from '@core/components/alert/alert.service';
 import { ConsigneeImportSession, ParsedSigadFile } from '@core/models/consignee-import.model';
@@ -20,6 +21,7 @@ import { FileDropzoneComponent } from '@shared/file-dropzone/file-dropzone.compo
 import { ConsigneeImportRouteData } from './consignee-import.resolver';
 import { POLL_MS, RunBase, chunkRows, cancelDiscardMessage, closeDiscardMessage, finalizeRemainingText, retryFailedMessage, reviewAlertText, totalOpen } from './consignee-import.utils';
 import { ImportWorkComponent } from './import-work/import-work.component';
+import { ImportedAccountsListComponent } from '../account-auxiliary-import/imported-accounts-list/imported-accounts-list.component';
 import { ImportHistoryComponent } from './import-history/import-history.component';
 import { ImportProgressPanelComponent } from './import-progress/import-progress-panel.component';
 import { AccountReviewDecision, AccountReviewStepComponent } from '../account-auxiliary-import/account-review-step/account-review-step.component';
@@ -33,7 +35,7 @@ interface RunState { base: RunBase; startedAt: number; finishedAt: number | null
 @Component({
   selector: 'app-consignee-import',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, AccountReviewStepComponent, ImportWorkComponent, ImportHistoryComponent, SharedAlertComponent, FileDropzoneComponent, MasterAccountBarComponent, ImportProgressPanelComponent, RcvDefaultsPanelComponent],
+  imports: [RouterLink, AccountReviewStepComponent, ImportWorkComponent, ImportHistoryComponent, SharedAlertComponent, FileDropzoneComponent, MasterAccountBarComponent, ImportProgressPanelComponent, RcvDefaultsPanelComponent, ImportedAccountsListComponent],
   host: { class: 'block h-full overflow-hidden' },
   template: `
     <div class="h-full flex flex-col bg-[#f8fafc] text-slate-800 overflow-hidden font-sans">
@@ -46,7 +48,7 @@ interface RunState { base: RunBase; startedAt: number; finishedAt: number | null
           </div>
           <div>
             <h1 class="text-xl font-black text-slate-900 tracking-tight uppercase leading-none">{{ kind.title }}</h1>
-            <p class="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mt-2">Empresa #{{ companyId }} · {{ kind.formatLabel }}</p>
+            <p class="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mt-2">Empresa #{{ companyId }} · {{ kind.formatLabel }}@if (session()?.period; as period) { · Mes {{ period }} }</p>
           </div>
         </div>
         @if (session(); as s) {
@@ -70,6 +72,9 @@ interface RunState { base: RunBase; startedAt: number; finishedAt: number | null
                 <button (click)="retryFailed()" [disabled]="busy()" class="cursor-pointer disabled:cursor-not-allowed px-4 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-800 font-black uppercase disabled:opacity-40">
                   Reintentar fallidas ({{ s.counts.failed }})
                 </button>
+              }
+              @for (action of kind.headerActions ?? []; track action.label) {
+                <button type="button" (click)="openHeaderAction(action)" [disabled]="busy()" class="cursor-pointer disabled:cursor-not-allowed px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 font-black uppercase disabled:opacity-40">{{ action.label }}</button>
               }
               <button (click)="execute()" [disabled]="!(s.counts.ready ?? 0) || busy() || !!warning()" [attr.title]="warning() ? 'Resuelva la diferencia de cuenta maestra para ejecutar' : null" class="cursor-pointer disabled:cursor-not-allowed px-4 py-2 rounded-xl bg-blue-600 text-white font-black uppercase disabled:opacity-40">
                 Ejecutar ({{ s.counts.ready ?? 0 }})
@@ -134,8 +139,8 @@ interface RunState { base: RunBase; startedAt: number; finishedAt: number | null
                 @if (session()?.can_cancel) {
                   <button type="button" (click)="abort()" [disabled]="busy()" class="cursor-pointer disabled:cursor-not-allowed px-4 py-2 rounded-xl border border-slate-200 font-black uppercase">Cancelar sesión</button>
                 }
-                @if (kind.accountReviewStep) {
-                  <button type="button" (click)="startOver()" class="cursor-pointer px-4 py-2 rounded-xl border border-slate-300 font-black uppercase">Importar otra cuenta</button>
+                @if (kind.accountReviewStep || kind.periodStep) {
+                  <button type="button" (click)="startOver()" class="cursor-pointer px-4 py-2 rounded-xl border border-slate-300 font-black uppercase">{{ kind.periodStep ? 'Importar otro mes' : 'Importar otra cuenta' }}</button>
                 }
               </div>
             </div>
@@ -174,10 +179,20 @@ interface RunState { base: RunBase; startedAt: number; finishedAt: number | null
                 [errors]="formatErrors()"
                 (fileSelected)="read($event)"
                 (template)="downloadExample()" />
+              @if (kind.showImportedAccounts) {
+                <app-imported-accounts-list [companyId]="companyId" [selectedFileName]="file?.name ?? null" />
+              }
               @if (parsed(); as p) {
                 <div class="text-sm bg-slate-50 rounded-xl p-4">
-                  {{ p.rows.length }} filas detectadas@if (p.inactive) { · {{ p.inactive }} inactivas }
-                  <button (click)="createSession(false)" [disabled]="busy()" class="ml-4 cursor-pointer px-4 py-2 rounded-xl bg-blue-600 text-white font-black uppercase">Crear sesión</button>
+                  {{ p.rows.length }} {{ kind.periodStep ? (kind.memberLabelPlural ?? 'comprobantes') + ' detectados' : 'filas detectadas' }}@if (p.inactive) { · {{ p.inactive }} inactivas }
+                  @if (kind.periodStep) {
+                    <label class="ml-4 inline-flex items-center gap-2">
+                      <span class="font-bold">{{ kind.periodAnyMonth ? 'Periodo tributario' : 'Mes del libro' }}</span>
+                      <input type="month" class="border rounded-lg px-2 py-1" [value]="period()" (input)="period.set($any($event.target).value)" aria-describedby="period-help" />
+                    </label>
+                    <p id="period-help" class="mt-2" [class.text-red-700]="periodError()">{{ periodError() ?? (kind.periodAnyMonth ? periodCountsText() : 'Una sesión por mes: todos los comprobantes deben tener fecha en ese mes.') }}</p>
+                  }
+                  <button (click)="createSession(false)" [disabled]="busy() || (kind.periodStep && (!period() || !!periodError()))" class="ml-4 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 px-4 py-2 rounded-xl bg-blue-600 text-white font-black uppercase">Crear sesión</button>
                 </div>
               }
               @if (confirmReplace()) {
@@ -223,7 +238,7 @@ interface RunState { base: RunBase; startedAt: number; finishedAt: number | null
                 <button (click)="download('original')" [disabled]="!session()?.has_backup?.original" class="cursor-pointer disabled:cursor-not-allowed px-4 py-2 rounded-xl border font-bold disabled:opacity-40">Descargar archivo original</button>
                 <button (click)="download('snapshot')" [disabled]="!session()?.has_backup?.snapshot" class="ml-2 cursor-pointer disabled:cursor-not-allowed px-4 py-2 rounded-xl border font-bold disabled:opacity-40">Descargar registro de la sesión</button>
               }
-              @if (session()?.status === 'aborted' || kind.accountReviewStep || session()?.reimport) {
+              @if (session()?.status === 'aborted' || kind.accountReviewStep || kind.periodStep || session()?.reimport) {
                 <button (click)="startOver()" class="ml-2 px-4 py-2 rounded-xl bg-blue-600 text-white font-bold">Nueva importación</button>
               }
             </div>
@@ -257,6 +272,25 @@ export class ConsigneeImportComponent implements OnDestroy {
   readonly requirements = signal<ImportRequirementsBase>(this.data.requirements);
   readonly session = signal<ConsigneeImportSession | null>(this.data.session);
   readonly parsed = signal<ParsedSigadFile | null>(null);
+  /** Mes (AAAA-MM) que Soporte elige para el libro; solo importaciones con `periodStep`. */
+  readonly period = signal('');
+  readonly periodError = computed(() => {
+    const p = this.parsed();
+    const chosen = this.period();
+    if (!this.kind.periodStep || this.kind.periodAnyMonth || !p || !chosen) return null;
+    const months = p.periods ?? [];
+
+    return months.length === 1 && months[0] === chosen
+      ? null
+      : `El archivo trae comprobantes de ${months.join(', ') || 'otro mes'}: elija el mes que corresponde o corrija el archivo.`;
+  });
+  /** Libro de ventas: documentos por mes de su fecha, para que Soporte confirme el periodo propuesto. */
+  readonly periodCountsText = computed(() => {
+    const counts = this.parsed()?.periodCounts ?? {};
+    const parts = Object.keys(counts).sort().map((month) => `${month}: ${counts[month]}`);
+
+    return `Documentos por mes de su fecha: ${parts.join(' · ') || '—'}. Todas las ventas quedan en el periodo elegido y conservan su fecha.`;
+  });
   readonly formatErrors = signal<string[]>([]);
   readonly confirmReplace = signal(false);
   /** Pestaña de la sesión finalizada: sus filas por retomar o el historial de respaldos. */
@@ -320,7 +354,10 @@ export class ConsigneeImportComponent implements OnDestroy {
     this.parsed.set(null);
     const result = await this._parser.parse(file);
     this.formatErrors.set(result.errors);
-    if (!result.errors.length) this.parsed.set(result);
+    if (!result.errors.length) {
+      this.parsed.set(result);
+      if (this.kind.periodStep) this.period.set(this.kind.periodAnyMonth ? proposedPeriod(result.periodCounts ?? {}) : (result.periods?.length === 1 ? result.periods[0] : ''));
+    }
   }
 
   downloadExample(): void {
@@ -333,8 +370,9 @@ export class ConsigneeImportComponent implements OnDestroy {
   }
 
   createSession(replace: boolean): void {
-    const parsed = this.parsed();
-    if (!parsed || !this.file || this.busy()) return;
+    const read = this.parsed();
+    if (!read || !this.file || this.busy()) return;
+    const parsed = this.kind.periodStep ? { ...read, period: this.period() } : read;
     // Loader inmediato: la creación (subida del original a S3) tarda y evita clics repetidos.
     this.busy.set(true);
     this.uploading.set(true);
@@ -677,6 +715,14 @@ export class ConsigneeImportComponent implements OnDestroy {
     this.run.set(null);
     this.session.set(null);
     this.parsed.set(null);
+    this.period.set('');
     this.formatErrors.set([]);
+  }
+
+  /** Acción propia de la importación en la cabecera (p. ej. «Cuentas del libro»): abre su diálogo y, si cambió algo, refresca la sesión. */
+  openHeaderAction(action: NonNullable<ImportKind['headerActions']>[number]): void {
+    const s = this.session();
+    if (!s) return;
+    action.open({ dialog: this._dialog, companyId: this.companyId, sessionId: s.id, api: this._api, onChanged: () => this.refreshSession() });
   }
 }

@@ -40,7 +40,8 @@ export interface MatchedAuxiliary {
 }
 
 /** Decisión de Soporte sobre una fila: crear una ficha nueva aunque exista otra con el mismo nombre. */
-export type RowResolution = { type: 'create_new' };
+/** `for` es la huella de la fila que el servidor guarda al resolver: se reenvía tal cual en los guardados siguientes. */
+export type RowResolution = { type: 'create_new'; for?: string };
 
 export interface NormalizedAccountAuxiliary {
   code: string | null; name: string | null; rut: string | null;

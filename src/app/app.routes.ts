@@ -7,6 +7,8 @@ import { SUPPLIER_KIND } from '@modules/admin/supplier-import/supplier-import.ki
 import { EMPLOYEE_KIND } from '@modules/admin/employee-import/employee-import.kind';
 import { ISSUER_KIND } from '@modules/admin/issuer-import/issuer-import.kind';
 import { ACCOUNT_AUXILIARY_KIND } from '@modules/admin/account-auxiliary-import/account-auxiliary-import.kind';
+import { TRANSFER_BOOK_KIND } from '@modules/admin/transfer-book-import/transfer-book-import.kind';
+import { SALE_BOOK_KIND } from '@modules/admin/sale-book-import/sale-book-import.kind';
 import { DISBURSEMENT_KIND } from '@modules/admin/disbursement-import/disbursement-import.kind';
 import { PAYABLE_DISBURSEMENT_KIND } from '@modules/admin/payable-disbursement-import/payable-disbursement-import.kind';
 import { importWizardResolver } from '@modules/admin/import-wizard/import-wizard.resolver';
@@ -196,6 +198,20 @@ export const routes: Routes = [
           import('@modules/admin/consignee-import/consignee-import.component').then((m) => m.ConsigneeImportComponent),
         resolve: { importData: consigneeImportResolver },
         data: { breadcrumb: 'Importar auxiliares por cuenta', kind: ACCOUNT_AUXILIARY_KIND },
+      },
+      {
+        path: 'admin/transfer-book-import/:companyId',
+        loadComponent: () =>
+          import('@modules/admin/consignee-import/consignee-import.component').then((m) => m.ConsigneeImportComponent),
+        resolve: { importData: consigneeImportResolver },
+        data: { breadcrumb: 'Importar libro de traspasos', kind: TRANSFER_BOOK_KIND },
+      },
+      {
+        path: 'admin/sale-book-import/:companyId',
+        loadComponent: () =>
+          import('@modules/admin/consignee-import/consignee-import.component').then((m) => m.ConsigneeImportComponent),
+        resolve: { importData: consigneeImportResolver },
+        data: { breadcrumb: 'Importar libro de ventas', kind: SALE_BOOK_KIND },
       },
     ],
   },

@@ -4,6 +4,8 @@ Todos los cambios notables de este proyecto serán documentados en este archivo.
 
 ---
 
+- [2026-12-14] feat(importaciones): Libro de Traspasos (paso 8) y Libro de Ventas (paso 9) de SIGAD en el asistente de importaciones, con periodo propuesto desde la fecha del archivo
+
 - [2026-12-09] feat(importaciones): rótulo «Confirmar todas» en el botón en bloque de «Ya existe: confirme» de Desembolsos y Desembolsos por pagar
 
 - [2026-12-09] feat(importaciones): paso 6 Desembolsos por pagar en modo concepto y reimportación (Reimportar en el asistente, Nueva importación en la sesión cerrada) cuando la maestra cambia de tipo de auxiliar

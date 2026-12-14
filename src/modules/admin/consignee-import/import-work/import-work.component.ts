@@ -248,13 +248,22 @@ export class ImportWorkComponent {
     return !!issue && (this.kind.bulkVerifyCodes ?? []).includes(issue);
   }
 
-  private confirmBulk(items: ImportItem[]): void {
+  private confirmBulk(all: ImportItem[]): void {
     const code = this.issue() ?? '';
+    // Las filas con caracteres sin deducir (needs_edit) no se pueden verificar: solo se resuelven editando el texto. El servidor las salta.
+    const items = all.filter((r) => !r.warnings.some((w) => w.code === code && w.needs_edit && !w.verified));
+    const skipped = all.length - items.length;
+    if (items.length === 0) {
+      this._notification.error(`${skipped} fila(s) tienen caracteres que no se pudieron deducir: ábralas, corrija el nombre y guarde.`);
+
+      return;
+    }
     const sample = items.slice(0, 3).flatMap((r) => r.warnings.filter((w) => w.code === code && !w.verified).map((w) => `${w.original} → ${w.suggested}`));
     const custom = this.kind.bulkVerifyConfirm?.[code]?.(items);
     this._confirm.confirm({
       title: custom?.title ?? '¿Verificar en bloque?',
-      message: custom?.message ?? `Se darán por correctas las sugerencias de ${items.length} filas. Ejemplos: ${sample.join(' · ')}`,
+      message: custom?.message ?? `Se darán por correctas las sugerencias de ${items.length} filas. Ejemplos: ${sample.join(' · ')}`
+        + (skipped ? ` (${skipped} fila(s) con caracteres sin deducir quedan fuera: corríjalas editando el nombre.)` : ''),
       confirmText: custom?.confirmText ?? 'Verificar',
       tone: 'primary',
     }).subscribe((ok) => {

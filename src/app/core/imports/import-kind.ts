@@ -53,6 +53,8 @@ export interface ImportKind {
   bulkVerifyCodes?: string[];
   /** Rótulo del botón por código cuando «verificar» no es la palabra justa (p. ej. «Ya existe: confirme» → «Confirmar todas»). Por defecto: «Verificar todas las filas de este filtro». */
   bulkVerifyLabels?: Partial<Record<string, string>>;
+  /** Si es true, la pantalla de carga lista las cuentas ya importadas (y avisa si el archivo elegido ya se importó). */
+  showImportedAccounts?: boolean;
   /** Si existe, la cabecera muestra la cuenta maestra con esta etiqueta y el aviso de diferencia con el archivo (proveedores). */
   masterAccountLabel?: string;
   /** Nombre de la cuenta maestra y plural del rol, para el aviso y el popup de reasignación. */
@@ -66,6 +68,12 @@ export interface ImportKind {
   rcvDefaultsOperation?: 'purchase' | 'sale';
   /** Si es true, antes de trabajar las filas la pantalla muestra el paso de verificación de la cuenta (auxiliares por cuenta). */
   accountReviewStep?: boolean;
+  /** Si es true, antes de crear la sesión se elige el mes del archivo (libros de SIGAD: una sesión por mes, paso repetible). */
+  periodStep?: boolean;
+  /** Con `periodStep`: el periodo puede ser cualquier mes (libro de ventas: periodo tributario; cada documento conserva su fecha). Se propone el mes con más documentos. */
+  periodAnyMonth?: boolean;
+  /** Acciones propias en la cabecera de la etapa de trabajo (p. ej. «Cuentas del libro»). */
+  headerActions?: { label: string; open: (ctx: Omit<ImportItemDialogContext, 'item'>) => MatDialogRef<unknown> }[];
   /** Texto propio de la confirmación por código, cuando la advertencia no es una sugerencia original → sugerida (auxiliares por cuenta, desembolsos). */
   bulkVerifyConfirm?: Partial<Record<string, (items: ImportItem[]) => { title: string; message: string; confirmText: string }>>;
 }

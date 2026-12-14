@@ -31,6 +31,8 @@ describe('import-wizard.utils', () => {
   it('arma la ruta del paso o devuelve null si el portal no la conoce', () => {
     expect(stepLink('consignees', 5)).toEqual(['/admin/consignee-import', 5]);
     expect(stepLink('desconocido', 5)).toBeNull();
+    expect(stepLink('sale_book', 8)).toEqual(['/admin/sale-book-import', 8]);
+    expect(openLabel('completed', true, false, 'sale_book')).toBe('Importar otro mes');
   });
 
   it('un paso por reimportar ofrece Reimportar', () => {
@@ -161,5 +163,18 @@ describe('paso repetible de auxiliares por cuenta', () => {
     expect(notApplicableLabel(mark('not_planned'))).toBe('No se va a realizar');
     expect(notApplicableLabel(mark(null))).toBe('Sin motivo registrado');
     expect(summaryText({ ...mk('x', 1, 'not_applicable'), not_applicable: mark('not_planned') })).toBe('No se va a realizar');
+  });
+});
+
+describe('paso repetible del libro de traspasos', () => {
+  it('enlaza a la pantalla de la importación', () => {
+    expect(stepLink('transfer_book', 8)).toEqual(['/admin/transfer-book-import', 8]);
+  });
+
+  it('con actividad invita a importar otro mes, no otra cuenta', () => {
+    expect(openLabel('in_progress', true, false, 'transfer_book')).toBe('Importar otro mes');
+    expect(openLabel('completed', true, false, 'transfer_book')).toBe('Importar otro mes');
+    expect(openLabel('pending', true, false, 'transfer_book')).toBe('Iniciar');
+    expect(openLabel('completed', true, false, 'account_auxiliaries')).toBe('Importar otra cuenta');
   });
 });
