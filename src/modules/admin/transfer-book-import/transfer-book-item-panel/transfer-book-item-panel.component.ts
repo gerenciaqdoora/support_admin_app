@@ -6,6 +6,7 @@ import { TRANSFER_BOOK_ISSUE_LABELS } from '@core/imports/sigad-libro-v1';
 import {
   AuxiliaryOption, CostCenterOption, TransferBookIssue, TransferBookItem, TransferBookItemEdit, TransferBookLine, TransferBookLineChoice,
 } from '@core/models/transfer-book-import.model';
+import { IncomePayment, PaymentDocumentOption } from '@core/models/income-book-import.model';
 import { NotificationService } from '@core/services/notification.service';
 import { TransferBookImportService } from '@core/services/transfer-book-import.service';
 import { ConfirmService } from '../../../shared/confirm-dialog/confirm.service';
@@ -39,6 +40,11 @@ export interface BookItemView {
     value: (item: TransferBookItem) => string | null;
     source: (item: TransferBookItem) => string;
     edit: (date: string) => TransferBookItemEdit;
+  };
+  /** Medios de pago editables antes de ejecutar (libro de ingresos): documento y número por línea de caja o banco. */
+  payments?: {
+    list: (item: TransferBookItem) => IncomePayment[];
+    options: (companyId: number) => Observable<PaymentDocumentOption[]>;
   };
 }
 
@@ -101,6 +107,34 @@ const CONFIRM_ONLY_CODES = ['AUXILIARY_BY_RUT', 'AUXILIARY_BY_NAME', 'COST_CENTE
           }
           <p class="mt-1 text-xs text-slate-500">{{ view.originText }}</p>
         </section>
+
+        @if (view.payments; as pv) {
+          <section class="rounded-2xl border border-slate-200 bg-white px-5 py-4" aria-label="Medios de pago">
+            <h3 class="text-[10px] font-black uppercase tracking-widest text-slate-600">Medios de pago</h3>
+            <p class="mt-1 text-xs text-slate-600">Por defecto «Importado SIGAD». Puede cambiarlo por el medio real antes de ejecutar; un cheque exige número.</p>
+            <ul class="mt-2 space-y-2">
+              @for (p of pv.list(item()); track p.index) {
+                <li class="flex flex-wrap items-center gap-2 text-sm">
+                  <span class="min-w-40 font-semibold text-slate-800">{{ p.account_display }} · {{ money(p.amount) }}</span>
+                  <label class="sr-only" [for]="'pay-doc-' + p.index">Documento del medio de pago de la línea {{ p.index + 1 }}</label>
+                  <select [id]="'pay-doc-' + p.index" class="border rounded-lg px-2 py-1" [disabled]="busy() || readOnly()"
+                          (change)="setPaymentDraft(p, { documentId: +$any($event.target).value })">
+                    @for (o of paymentOptions(); track o.id) {
+                      <option [value]="o.id" [selected]="o.id === paymentDraft(p).documentId">{{ o.name }}</option>
+                    }
+                  </select>
+                  <label class="sr-only" [for]="'pay-num-' + p.index">Número de documento de la línea {{ p.index + 1 }}</label>
+                  <input [id]="'pay-num-' + p.index" type="text" maxlength="30" class="border rounded-lg px-2 py-1 w-32" placeholder="Nº documento"
+                         [value]="paymentDraft(p).number" [disabled]="busy() || readOnly()" [attr.aria-invalid]="!!paymentError(p)"
+                         [attr.aria-describedby]="paymentError(p) ? 'pay-err-' + p.index : null"
+                         (input)="setPaymentDraft(p, { number: $any($event.target).value })" />
+                  <button type="button" [class]="actionSecondary" (click)="savePayment(p)" [disabled]="busy() || readOnly() || !!paymentError(p)">Guardar</button>
+                  @if (paymentError(p); as err) { <span [id]="'pay-err-' + p.index" class="text-xs font-semibold text-red-700" role="alert">{{ err }}</span> }
+                </li>
+              }
+            </ul>
+          </section>
+        }
 
         @if (skipNote(); as note) {
           <p class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-700" role="status">{{ note }}</p>
@@ -265,6 +299,9 @@ export class TransferBookItemPanelComponent {
   readonly pickerLine = signal<number | null>(null);
   readonly options = signal<AuxiliaryOption[]>([]);
   readonly costCenters = signal<CostCenterOption[]>([]);
+  readonly paymentOptions = signal<PaymentDocumentOption[]>([]);
+  /** Elección en curso por línea (aún no guardada). */
+  readonly paymentDrafts = signal<Record<number, { documentId: number | null; number: string }>>({});
 
   readonly voucher = computed(() => this.item().normalized);
   readonly totals = computed(() => this.voucher().totals ?? {
@@ -289,6 +326,12 @@ export class TransferBookItemPanelComponent {
   constructor() {
     if (this.item().errors.some((e) => COST_CENTER_PICKER_CODES.includes(e.code))) {
       this._api.costCenters(this.data.companyId).subscribe({ next: (list) => this.costCenters.set(list) });
+    }
+    if (this.view.payments) {
+      this.view.payments.options(this.data.companyId).subscribe({
+        next: (list) => this.paymentOptions.set(list),
+        error: (err) => this._notification.error(err?.error?.message ?? 'No se pudieron cargar los medios de pago.'),
+      });
     }
   }
 
@@ -400,6 +443,34 @@ export class TransferBookItemPanelComponent {
     const hd = this.view.headerDate;
     if (!hd || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return;
     this.run(this._api.updateItem(this.data.companyId, this.item().id, hd.edit(value)), 'Fecha guardada.');
+  }
+
+  paymentDraft(p: IncomePayment): { documentId: number | null; number: string } {
+    return this.paymentDrafts()[p.index] ?? { documentId: p.document_id, number: p.document_number ?? '' };
+  }
+
+  setPaymentDraft(p: IncomePayment, patch: Partial<{ documentId: number; number: string }>): void {
+    const next = { ...this.paymentDraft(p), ...patch };
+    this.paymentDrafts.update((drafts) => ({ ...drafts, [p.index]: next }));
+  }
+
+  /** Mismo criterio que el servidor (TreasuryFlowRules): el documento que exige número lo pide con solo dígitos. */
+  paymentError(p: IncomePayment): string | null {
+    const draft = this.paymentDraft(p);
+    const option = this.paymentOptions().find((o) => o.id === draft.documentId);
+    return option?.requires_number && !/^\d+$/.test(draft.number.trim()) ? `${option.name}: ingrese el número de documento (solo dígitos).` : null;
+  }
+
+  savePayment(p: IncomePayment): void {
+    const draft = this.paymentDraft(p);
+    if (!draft.documentId || this.paymentError(p)) return;
+    const number = draft.number.trim();
+    this.choose({ index: p.index, chosen_payment_document_id: draft.documentId, ...(number ? { chosen_payment_document_number: number } : {}) }, 'Medio de pago guardado.');
+    this.paymentDrafts.update((drafts) => {
+      const rest = { ...drafts };
+      delete rest[p.index];
+      return rest;
+    });
   }
 
   private choose(choice: TransferBookLineChoice, message: string, silent = false): void {

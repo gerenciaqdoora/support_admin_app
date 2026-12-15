@@ -4,7 +4,13 @@ import { ParsedSigadRow } from '../models/consignee-import.model';
 export const SIGAD_LIBRO_V1 = {
   code: 'SIGAD_LIBRO_V1',
   sheetName: 'Traspasos',
-  supportedTypes: ['TCT'],
+  supportedTypes: ['TCT'] as string[],
+  /** Texto del lector y de la plantilla. */
+  title: 'Libro de Traspasos',
+  typeLabel: 'de traspaso',
+  typeHelp: 'TCT (traspaso). Otros tipos se rechazan.',
+  /** Columnas que se validan en el encabezado pero no se envían ni como clave (minimización; el servidor las rechaza). */
+  omit: [] as string[],
   /** Encabezado esperado (ya normalizado) de cada columna. */
   headers: {
     date: 'FECHA', type: 'TIPO', number: 'NUMERO', account_code: 'COD. CUENTA', account_name: 'CUENTA', rut: 'RUT', name: 'NOMBRE',
@@ -20,6 +26,9 @@ export const SIGAD_LIBRO_V1 = {
     line_gloss: 'Glosa Detalle', debit: 'Debe', credit: 'Haber',
   } as Record<string, string>,
 };
+
+/** Formato de un libro de SIGAD de 17 columnas (traspasos, ingresos). */
+export type SigadBookFormat = typeof SIGAD_LIBRO_V1;
 
 export type BookLine = Record<string, string | null>;
 

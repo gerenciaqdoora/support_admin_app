@@ -24,6 +24,8 @@ export interface NormalizedTransferVoucher {
 /** Decisión por línea que `updateItem` acepta. */
 export interface TransferBookLineChoice {
   index: number; chosen_auxiliary_id?: number; without_auxiliary?: boolean; chosen_cost_center_id?: number; ignore_cost_center?: boolean;
+  /** Solo libro de ingresos: medio de pago elegido para una línea de caja o banco. */
+  chosen_payment_document_id?: number; chosen_payment_document_number?: string;
 }
 
 /** Lo único que el servidor acepta al editar un comprobante: decisiones por línea (todo lo demás sale del archivo). */

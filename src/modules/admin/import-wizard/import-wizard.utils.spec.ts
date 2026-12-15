@@ -35,6 +35,8 @@ describe('import-wizard.utils', () => {
     expect(openLabel('completed', true, false, 'sale_book')).toBe('Importar otro mes');
     expect(stepLink('purchase_book', 8)).toEqual(['/admin/purchase-book-import', 8]);
     expect(stepLink('honorarium_book', 8)).toEqual(['/admin/honorarium-book-import', 8]);
+    expect(stepLink('income_book', 8)).toEqual(['/admin/income-book-import', 8]);
+    expect(openLabel('completed', true, false, 'income_book')).toBe('Importar otro mes');
     expect(openLabel('completed', true, false, 'honorarium_book')).toBe('Importar otro mes');
     expect(openLabel('completed', true, false, 'purchase_book')).toBe('Importar otro mes');
   });

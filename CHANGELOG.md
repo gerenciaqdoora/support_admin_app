@@ -4,6 +4,8 @@ Todos los cambios notables de este proyecto serán documentados en este archivo.
 
 ---
 
+- [2026-12-15] feat(importaciones): paso 12 Libro de Ingresos de SIGAD con medios de pago editables en el modal de la fila
+
 - [2026-12-15] feat(importaciones): paso 11 Libro de Honorarios en el asistente de importación (parser, modal y asociación de emisores)
 
 - [2026-12-15] feat(importacion): paso 10 libro de compras, fecha de emisión desde el libro oficial y tabla de filas compacta
