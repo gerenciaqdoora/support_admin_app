@@ -34,6 +34,8 @@ describe('import-wizard.utils', () => {
     expect(stepLink('sale_book', 8)).toEqual(['/admin/sale-book-import', 8]);
     expect(openLabel('completed', true, false, 'sale_book')).toBe('Importar otro mes');
     expect(stepLink('purchase_book', 8)).toEqual(['/admin/purchase-book-import', 8]);
+    expect(stepLink('honorarium_book', 8)).toEqual(['/admin/honorarium-book-import', 8]);
+    expect(openLabel('completed', true, false, 'honorarium_book')).toBe('Importar otro mes');
     expect(openLabel('completed', true, false, 'purchase_book')).toBe('Importar otro mes');
   });
 
@@ -183,6 +185,7 @@ describe('paso repetible del libro de traspasos', () => {
   it('con una sesión abierta en un libro mensual, el botón la retoma y no ofrece otro mes', () => {
     const periods = [{ period: '2025-01', session_id: 7, status: 'in_progress', open: true, imported: 57, pending_rows: 10, last_at: null }];
     expect(openPeriodSession({ code: 'transfer_book', periods })).toBe(7);
+    expect(openPeriodSession({ code: 'honorarium_book', periods })).toBe(7);
     expect(openLabel('in_progress', true, false, 'transfer_book', true)).toBe('Continuar importación');
     expect(openLabel('in_progress', true, false, 'transfer_book', false)).toBe('Importar otro mes');
   });

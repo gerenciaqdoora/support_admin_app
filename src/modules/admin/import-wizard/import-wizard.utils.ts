@@ -28,12 +28,13 @@ const STEP_ROUTES: Record<string, (companyId: number) => (string | number)[]> = 
   transfer_book: (companyId) => ['/admin/transfer-book-import', companyId],
   sale_book: (companyId) => ['/admin/sale-book-import', companyId],
   purchase_book: (companyId) => ['/admin/purchase-book-import', companyId],
+  honorarium_book: (companyId) => ['/admin/honorarium-book-import', companyId],
 };
 
 export function statusLabel(status: ImportStepStatus): string { return LABELS[status]; }
 export function statusClass(status: ImportStepStatus): string { return CLASSES[status]; }
 /** Pasos repetibles por mes (libros de SIGAD): con actividad se importa otro mes y no otra cuenta. */
-const MONTHLY_STEPS = ['transfer_book', 'sale_book', 'purchase_book'];
+const MONTHLY_STEPS = ['transfer_book', 'sale_book', 'purchase_book', 'honorarium_book'];
 
 /** Sesión abierta de un libro mensual (solo se admite una a la vez): «Continuar» la retoma; «Importar otro mes» exige que no haya ninguna abierta. */
 export function openPeriodSession(step: { code: string; periods?: ImportStepPeriod[] }): number | null {

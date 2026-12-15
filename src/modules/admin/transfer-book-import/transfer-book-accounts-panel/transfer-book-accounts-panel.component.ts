@@ -21,6 +21,8 @@ export interface TransferBookAccountsDialogData {
   associateClients?: (code: string) => Observable<TransferBookAccountSummary[]>;
   /** Solo el libro de compras: asociar a la cuenta con RUT los proveedores de los documentos. */
   associateProviders?: (code: string) => Observable<TransferBookAccountSummary[]>;
+  /** Solo el libro de honorarios: asociar a la cuenta con RUT los prestadores de los documentos. */
+  associateIssuers?: (code: string) => Observable<TransferBookAccountSummary[]>;
   issueLabels?: Record<string, string>;
 }
 
@@ -82,6 +84,8 @@ export interface TransferBookAccountsDialogData {
                         <button type="button" (click)="associateClients(a)" [disabled]="busy()" [class]="primary">Asociar los clientes del libro</button>
                       } @else if (a.issues['AUXILIARY_NOT_ASSOCIATED'] && data.associateProviders && a.kind === 'RUT') {
                         <button type="button" (click)="associateProviders(a)" [disabled]="busy()" [class]="primary">Asociar los proveedores del libro</button>
+                      } @else if (a.issues['AUXILIARY_NOT_ASSOCIATED'] && data.associateIssuers && a.kind === 'RUT') {
+                        <button type="button" (click)="associateIssuers(a)" [disabled]="busy()" [class]="primary">Asociar los emisores del libro</button>
                       } @else if (a.issues['AUXILIARY_REQUIRED'] && data.defaultAuxiliary) {
                         <div class="space-y-2">
                           @if (a.suggested_auxiliary_id) {
@@ -234,6 +238,21 @@ export class TransferBookAccountsPanelComponent {
       this.data.associateProviders!(a.code).subscribe({
         next: (list) => { this.busy.set(false); this.accounts.set(list); this.changed = true; this._notification.success('Proveedores asociados a la cuenta.'); },
         error: (err) => { this.busy.set(false); this._notification.error(err?.error?.message ?? 'No se pudieron asociar los proveedores.'); },
+      });
+    });
+  }
+
+  associateIssuers(a: TransferBookAccountSummary): void {
+    this._confirm.confirm({
+      title: '¿Asociar los emisores del libro a la cuenta?',
+      message: `Los prestadores de los documentos de esta sesión que aún no están asociados a la cuenta ${a.display} quedarán asociados. Podrán usarse en esta y en futuras sesiones.`,
+      warning: 'Es un cambio en el plan de la empresa: queda registrado.', confirmText: 'Asociar los emisores', tone: 'danger',
+    }).subscribe((ok) => {
+      if (!ok) return;
+      this.busy.set(true);
+      this.data.associateIssuers!(a.code).subscribe({
+        next: (list) => { this.busy.set(false); this.accounts.set(list); this.changed = true; this._notification.success('Emisores asociados a la cuenta.'); },
+        error: (err) => { this.busy.set(false); this._notification.error(err?.error?.message ?? 'No se pudieron asociar los emisores.'); },
       });
     });
   }
