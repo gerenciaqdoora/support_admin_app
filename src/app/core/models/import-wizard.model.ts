@@ -13,6 +13,11 @@ export interface ImportStepSummary {
   review_due: boolean;
 }
 
+/** Mes con sesión en un libro mensual de SIGAD: lo importado, lo que queda por retomar y su sesión. */
+export interface ImportStepPeriod {
+  period: string; session_id: number; status: string; open: boolean; imported: number; pending_rows: number; last_at: string | null;
+}
+
 export interface ImportStepAccount {
   account_id: number; node_type: 'cuenta' | 'subcuenta'; code: string; name: string;
   imported: number; status: string; last_at: string | null;
@@ -49,6 +54,8 @@ export interface ImportStep {
   repeatable: boolean;
   /** Solo los pasos repetibles: cuentas con sesiones de importación. */
   accounts: ImportStepAccount[];
+  /** Solo los libros mensuales: meses con sesión (una abierta a la vez). */
+  periods?: ImportStepPeriod[];
   /** Paso por reimportar: la maestra cambió de tipo de auxiliar desde que se completó. */
   reimport?: ImportReimport | null;
 }
@@ -60,6 +67,8 @@ export interface ImportWizardProgress {
 }
 
 export interface ImportWizardOverview {
+  /** Suscriptor dueño de la empresa: el asistente vuelve a su perfil. */
+  subscriber_id?: number | null;
   steps: ImportStep[];
   progress: ImportWizardProgress;
 }

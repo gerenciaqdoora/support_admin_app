@@ -1,5 +1,5 @@
-import { TransferBookIssue } from '@core/models/transfer-book-import.model';
-import { balanceState, headerWarnings, issuesOfLine, money, periodLabel, sourceLabel, wholeVoucherIssues } from './transfer-book-import.utils';
+import { TransferBookIssue, TransferBookLine } from '@core/models/transfer-book-import.model';
+import { cellExplanation, balanceState, headerWarnings, issuesOfLine, money, periodLabel, sourceLabel, wholeVoucherIssues } from './transfer-book-import.utils';
 
 describe('utilidades del libro de traspasos', () => {
   it('rotula cómo se encontró el auxiliar', () => {
@@ -34,8 +34,45 @@ describe('utilidades del libro de traspasos', () => {
     expect(sourceLabel('client')).toBe('Cliente del documento');
   });
 
+  it('rotula al proveedor del documento', () => {
+    expect(sourceLabel('provider')).toBe('Proveedor del documento');
+  });
+
   it('separa las advertencias del documento (sin línea) que siguen pendientes', () => {
     const w: TransferBookIssue[] = [{ code: 'CLIENT_BY_RUT', message: '', lines: [], verified: false }, { code: 'AUXILIARY_BY_NAME', message: '', lines: [1] }, { code: 'X', message: '', lines: [], verified: true }];
     expect(headerWarnings(w).map((i) => i.code)).toEqual(['CLIENT_BY_RUT']);
+  });
+
+  describe('cellExplanation', () => {
+    const line = (extra: Partial<TransferBookLine> = {}): TransferBookLine => ({
+      index: 0, account_code: '1101014', account_display: '1101014000', account_name: 'DESEMBOLSOS', account_kind: 'CONCEPT', rut: null, name: null,
+      analysis_code: '72828', analysis_name: null, auxiliary_id: 5, auxiliary_name: 'AUX', auxiliary_source: 'code', cost_center: null, cost_center_id: null,
+      cost_center_name: null, dispatch: null, document_number: '49809', gloss: null, debit: 100, credit: 0, ...extra,
+    });
+
+    it('explica «Por código» con el CodAnálisis y la cuenta', () => {
+      const text = cellExplanation(line(), 'auxiliary');
+      expect(text).toContain('Por código');
+      expect(text).toContain('72828');
+      expect(text).toContain('auxiliar de concepto');
+    });
+
+    it('pide confirmar cuando se halló por RUT o por nombre', () => {
+      expect(cellExplanation(line({ auxiliary_source: 'rut', rut: '76123456-0' }), 'auxiliary')).toContain('confirmarlo');
+      expect(cellExplanation(line({ auxiliary_source: 'name' }), 'auxiliary')).toContain('confirmarlo');
+    });
+
+    it('una cuenta sin auxiliar explica que la línea se importa sin él', () => {
+      expect(cellExplanation(line({ account_kind: 'NONE', auxiliary_source: null, auxiliary_name: null }), 'auxiliary')).toContain('sin auxiliar');
+    });
+
+    it('el despacho en cero no se guarda y avisa si la cuenta lo exige', () => {
+      expect(cellExplanation(line({ dispatch: null, dispatch_required: true }), 'dispatch')).toContain('La cuenta lo exige');
+      expect(cellExplanation(line({ dispatch: '72828' }), 'dispatch')).toContain('distinto de cero');
+    });
+
+    it('el centro de costo del archivo no se registra si la empresa no los usa', () => {
+      expect(cellExplanation(line({ cost_center: 'ADM' }), 'cost_center', { costCenterEnabled: false })).toContain('no trabaja con centros de costo');
+    });
   });
 });

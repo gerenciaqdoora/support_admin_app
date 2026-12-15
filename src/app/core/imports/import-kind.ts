@@ -18,6 +18,8 @@ export interface ImportColumn {
 export interface ImportFileParser {
   parse(file: File): Promise<ParsedSigadFile>;
   buildTemplateFile(): Blob;
+  /** Si la importación admite un archivo complementario opcional: enriquece las filas leídas (o las deja sin él, con `null`). */
+  withCompanion?(parsed: ParsedSigadFile, companion: File | null): Promise<ParsedSigadFile>;
 }
 
 /** Contexto con el que cada importación abre el diálogo propio de su fila. */
@@ -72,6 +74,8 @@ export interface ImportKind {
   periodStep?: boolean;
   /** Con `periodStep`: el periodo puede ser cualquier mes (libro de ventas: periodo tributario; cada documento conserva su fecha). Se propone el mes con más documentos. */
   periodAnyMonth?: boolean;
+  /** Archivo complementario opcional que se lee solo en el navegador (libro de compras: el libro oficial de SIGAD para la fecha de emisión). */
+  companionFile?: { title: string; accept: string; hint: string };
   /** Acciones propias en la cabecera de la etapa de trabajo (p. ej. «Cuentas del libro»). */
   headerActions?: { label: string; open: (ctx: Omit<ImportItemDialogContext, 'item'>) => MatDialogRef<unknown> }[];
   /** Texto propio de la confirmación por código, cuando la advertencia no es una sugerencia original → sugerida (auxiliares por cuenta, desembolsos). */

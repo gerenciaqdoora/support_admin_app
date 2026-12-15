@@ -19,6 +19,8 @@ export interface TransferBookAccountsDialogData {
   defaultAuxiliary?: (code: string, auxiliaryId: number) => Observable<TransferBookAccountSummary[]>;
   /** Solo el libro de ventas: asociar a la cuenta con RUT los clientes de los documentos. */
   associateClients?: (code: string) => Observable<TransferBookAccountSummary[]>;
+  /** Solo el libro de compras: asociar a la cuenta con RUT los proveedores de los documentos. */
+  associateProviders?: (code: string) => Observable<TransferBookAccountSummary[]>;
   issueLabels?: Record<string, string>;
 }
 
@@ -78,6 +80,8 @@ export interface TransferBookAccountsDialogData {
                         </button>
                       } @else if (a.issues['AUXILIARY_NOT_ASSOCIATED'] && data.associateClients && a.kind === 'RUT') {
                         <button type="button" (click)="associateClients(a)" [disabled]="busy()" [class]="primary">Asociar los clientes del libro</button>
+                      } @else if (a.issues['AUXILIARY_NOT_ASSOCIATED'] && data.associateProviders && a.kind === 'RUT') {
+                        <button type="button" (click)="associateProviders(a)" [disabled]="busy()" [class]="primary">Asociar los proveedores del libro</button>
                       } @else if (a.issues['AUXILIARY_REQUIRED'] && data.defaultAuxiliary) {
                         <div class="space-y-2">
                           @if (a.suggested_auxiliary_id) {
@@ -215,6 +219,21 @@ export class TransferBookAccountsPanelComponent {
       this.data.associateClients!(a.code).subscribe({
         next: (list) => { this.busy.set(false); this.accounts.set(list); this.changed = true; this._notification.success('Clientes asociados a la cuenta.'); },
         error: (err) => { this.busy.set(false); this._notification.error(err?.error?.message ?? 'No se pudieron asociar los clientes.'); },
+      });
+    });
+  }
+
+  associateProviders(a: TransferBookAccountSummary): void {
+    this._confirm.confirm({
+      title: '¿Asociar los proveedores del libro a la cuenta?',
+      message: `Los proveedores de los documentos de esta sesión que aún no están asociados a la cuenta ${a.display} quedarán asociados. Podrán usarse en esta y en futuras sesiones.`,
+      warning: 'Es un cambio en el plan de la empresa: queda registrado.', confirmText: 'Asociar los proveedores', tone: 'danger',
+    }).subscribe((ok) => {
+      if (!ok) return;
+      this.busy.set(true);
+      this.data.associateProviders!(a.code).subscribe({
+        next: (list) => { this.busy.set(false); this.accounts.set(list); this.changed = true; this._notification.success('Proveedores asociados a la cuenta.'); },
+        error: (err) => { this.busy.set(false); this._notification.error(err?.error?.message ?? 'No se pudieron asociar los proveedores.'); },
       });
     });
   }

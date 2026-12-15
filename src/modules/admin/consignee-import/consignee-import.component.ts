@@ -179,6 +179,14 @@ interface RunState { base: RunBase; startedAt: number; finishedAt: number | null
                 [errors]="formatErrors()"
                 (fileSelected)="read($event)"
                 (template)="downloadExample()" />
+              @if (kind.companionFile; as companionKind) {
+                <app-file-dropzone
+                  [title]="companionKind.title"
+                  [accept]="companionKind.accept"
+                  [hint]="companionKind.hint"
+                  [fileName]="companion?.name ?? null"
+                  (fileSelected)="readCompanion($event)" />
+              }
               @if (kind.showImportedAccounts) {
                 <app-imported-accounts-list [companyId]="companyId" [selectedFileName]="file?.name ?? null" />
               }
@@ -191,6 +199,9 @@ interface RunState { base: RunBase; startedAt: number; finishedAt: number | null
                       <input type="month" class="border rounded-lg px-2 py-1" [value]="period()" (input)="period.set($any($event.target).value)" aria-describedby="period-help" />
                     </label>
                     <p id="period-help" class="mt-2" [class.text-red-700]="periodError()">{{ periodError() ?? (kind.periodAnyMonth ? periodCountsText() : 'Una sesión por mes: todos los comprobantes deben tener fecha en ese mes.') }}</p>
+                  }
+                  @if (p.companionNote) {
+                    <p class="mt-2 text-slate-600" role="status">{{ p.companionNote }}</p>
                   }
                   <button (click)="createSession(false)" [disabled]="busy() || (kind.periodStep && (!period() || !!periodError()))" class="ml-4 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 px-4 py-2 rounded-xl bg-blue-600 text-white font-black uppercase">Crear sesión</button>
                 </div>
@@ -272,6 +283,10 @@ export class ConsigneeImportComponent implements OnDestroy {
   readonly requirements = signal<ImportRequirementsBase>(this.data.requirements);
   readonly session = signal<ConsigneeImportSession | null>(this.data.session);
   readonly parsed = signal<ParsedSigadFile | null>(null);
+  /** Lectura del archivo principal sin el complementario: se vuelve a enriquecer si cambia el complementario. */
+  private baseParsed: ParsedSigadFile | null = null;
+  /** Archivo complementario opcional (libro de compras oficial). Solo se lee en el navegador. */
+  companion: File | null = null;
   /** Mes (AAAA-MM) que Soporte elige para el libro; solo importaciones con `periodStep`. */
   readonly period = signal('');
   readonly periodError = computed(() => {
@@ -354,10 +369,23 @@ export class ConsigneeImportComponent implements OnDestroy {
     this.parsed.set(null);
     const result = await this._parser.parse(file);
     this.formatErrors.set(result.errors);
+    this.baseParsed = result.errors.length ? null : result;
     if (!result.errors.length) {
-      this.parsed.set(result);
+      await this.applyCompanion();
       if (this.kind.periodStep) this.period.set(this.kind.periodAnyMonth ? proposedPeriod(result.periodCounts ?? {}) : (result.periods?.length === 1 ? result.periods[0] : ''));
     }
+  }
+
+  async readCompanion(file: File): Promise<void> {
+    this.companion = file;
+    await this.applyCompanion();
+  }
+
+  /** Enriquece la lectura con el archivo complementario (o sin él); sin `companionFile` deja la lectura tal cual. */
+  private async applyCompanion(): Promise<void> {
+    const base = this.baseParsed;
+    if (!base) return;
+    this.parsed.set(this.kind.companionFile && this._parser.withCompanion ? await this._parser.withCompanion(base, this.companion) : base);
   }
 
   downloadExample(): void {
@@ -504,7 +532,9 @@ export class ConsigneeImportComponent implements OnDestroy {
         ? `Se importarán ${ready} filas listas. Quedan ${pending} sin procesar; podrá ejecutarlas después.`
         : `Se importarán ${ready} filas listas.`,
       warning: s.first_execution
-        ? `Al ejecutar, esta sesión queda como la definitiva de ${this.kind.title} para la empresa: no podrá adjuntar otro archivo y, cuando se importe la primera fila, tampoco podrá cancelarla. Solo podrá continuar trabajando sus filas.`
+        ? (this.kind.periodStep
+          ? `Al ejecutar, esta sesión queda como la definitiva del mes ${s.period ?? ''}: no podrá adjuntar otro archivo a ella y, cuando se importe la primera fila, tampoco podrá cancelarla. Solo podrá continuar trabajando sus filas. No afecta a otros meses: cada mes, de este año o de otro, se importa en una sesión nueva con «Importar otro mes».`
+          : `Al ejecutar, esta sesión queda como la definitiva de ${this.kind.title} para la empresa: no podrá adjuntar otro archivo y, cuando se importe la primera fila, tampoco podrá cancelarla. Solo podrá continuar trabajando sus filas.`)
         : this.kind.executeWarning,
       confirmText: 'Ejecutar',
       tone: 'primary',

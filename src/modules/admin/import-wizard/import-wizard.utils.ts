@@ -1,5 +1,5 @@
 import { Paginated, Pagination } from '@core/models/consignee-import.model';
-import { ImportStep, ImportStepNotApplicable, ImportStepStatus, ImportWizardProgress } from '@core/models/import-wizard.model';
+import { ImportStep, ImportStepNotApplicable, ImportStepPeriod, ImportStepStatus, ImportWizardProgress } from '@core/models/import-wizard.model';
 
 const LABELS: Record<ImportStepStatus, string> = {
   pending: 'Pendiente', in_progress: 'En curso', completed: 'Completado', not_applicable: 'No aplica',
@@ -27,16 +27,23 @@ const STEP_ROUTES: Record<string, (companyId: number) => (string | number)[]> = 
   account_auxiliaries: (companyId) => ['/admin/account-auxiliary-import', companyId],
   transfer_book: (companyId) => ['/admin/transfer-book-import', companyId],
   sale_book: (companyId) => ['/admin/sale-book-import', companyId],
+  purchase_book: (companyId) => ['/admin/purchase-book-import', companyId],
 };
 
 export function statusLabel(status: ImportStepStatus): string { return LABELS[status]; }
 export function statusClass(status: ImportStepStatus): string { return CLASSES[status]; }
 /** Pasos repetibles por mes (libros de SIGAD): con actividad se importa otro mes y no otra cuenta. */
-const MONTHLY_STEPS = ['transfer_book', 'sale_book'];
+const MONTHLY_STEPS = ['transfer_book', 'sale_book', 'purchase_book'];
+
+/** Sesión abierta de un libro mensual (solo se admite una a la vez): «Continuar» la retoma; «Importar otro mes» exige que no haya ninguna abierta. */
+export function openPeriodSession(step: { code: string; periods?: ImportStepPeriod[] }): number | null {
+  return MONTHLY_STEPS.includes(step.code) ? (step.periods ?? []).find((p) => p.open)?.session_id ?? null : null;
+}
 
 /** En un paso repetible, con actividad se importa otra cuenta u otro mes (no se «vuelve a abrir»). Un paso por reimportar se reimporta. */
-export function openLabel(status: ImportStepStatus, repeatable = false, reimport = false, code?: string): string {
+export function openLabel(status: ImportStepStatus, repeatable = false, reimport = false, code?: string, hasOpenSession = false): string {
   if (reimport) return 'Reimportar';
+  if (hasOpenSession) return 'Continuar importación';
   if (repeatable && (status === 'in_progress' || status === 'completed')) return code && MONTHLY_STEPS.includes(code) ? 'Importar otro mes' : 'Importar otra cuenta';
 
   return OPEN_LABELS[status];

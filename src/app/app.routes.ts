@@ -9,6 +9,7 @@ import { ISSUER_KIND } from '@modules/admin/issuer-import/issuer-import.kind';
 import { ACCOUNT_AUXILIARY_KIND } from '@modules/admin/account-auxiliary-import/account-auxiliary-import.kind';
 import { TRANSFER_BOOK_KIND } from '@modules/admin/transfer-book-import/transfer-book-import.kind';
 import { SALE_BOOK_KIND } from '@modules/admin/sale-book-import/sale-book-import.kind';
+import { PURCHASE_BOOK_KIND } from '@modules/admin/purchase-book-import/purchase-book-import.kind';
 import { DISBURSEMENT_KIND } from '@modules/admin/disbursement-import/disbursement-import.kind';
 import { PAYABLE_DISBURSEMENT_KIND } from '@modules/admin/payable-disbursement-import/payable-disbursement-import.kind';
 import { importWizardResolver } from '@modules/admin/import-wizard/import-wizard.resolver';
@@ -212,6 +213,13 @@ export const routes: Routes = [
           import('@modules/admin/consignee-import/consignee-import.component').then((m) => m.ConsigneeImportComponent),
         resolve: { importData: consigneeImportResolver },
         data: { breadcrumb: 'Importar libro de ventas', kind: SALE_BOOK_KIND },
+      },
+      {
+        path: 'admin/purchase-book-import/:companyId',
+        loadComponent: () =>
+          import('@modules/admin/consignee-import/consignee-import.component').then((m) => m.ConsigneeImportComponent),
+        resolve: { importData: consigneeImportResolver },
+        data: { breadcrumb: 'Importar libro de compras', kind: PURCHASE_BOOK_KIND },
       },
     ],
   },

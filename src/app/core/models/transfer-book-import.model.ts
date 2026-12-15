@@ -1,7 +1,7 @@
 import { ImportItemStatus } from './consignee-import.model';
 
-/** Cómo se halló el auxiliar de una línea: por código de la cuenta, RUT, nombre, elegido por Soporte o el cliente del documento (ventas). */
-export type AuxiliarySource = 'code' | 'rut' | 'name' | 'chosen' | 'client' | null;
+/** Cómo se halló el auxiliar de una línea: por código de la cuenta, RUT, nombre, elegido por Soporte o la contraparte del documento (cliente de una venta, proveedor de una compra). */
+export type AuxiliarySource = 'code' | 'rut' | 'name' | 'chosen' | 'client' | 'provider' | null;
 export type AccountKindCode = 'NONE' | 'RUT' | 'CONCEPT';
 
 export interface TransferBookLine {
@@ -10,6 +10,8 @@ export interface TransferBookLine {
   auxiliary_id: number | null; auxiliary_name: string | null; auxiliary_source: AuxiliarySource;
   cost_center: string | null; cost_center_id: number | null; cost_center_name: string | null;
   dispatch: string | null; document_number: string | null; gloss: string | null; debit: number; credit: number;
+  /** Cómo está configurada la cuenta hoy (lo calcula el servidor al validar; explica cada casilla del asiento). */
+  dispatch_required?: boolean; account_result?: boolean;
   /** Decisiones de Soporte (se envían en `updateItem`; el servidor no acepta nada más de la línea). */
   chosen_auxiliary_id?: number | null; without_auxiliary?: boolean; chosen_cost_center_id?: number | null; ignore_cost_center?: boolean;
 }

@@ -81,7 +81,7 @@ const STATUSES: ImportItemStatus[] = ['ready', 'pending', 'edited', 'skipped', '
               @for (col of kind.columns; track col.header) {
                 <th class="px-6 py-2 font-black uppercase tracking-widest text-[8px] border-r border-white/5 {{ col.widthClass ?? '' }}">{{ col.header }}</th>
               }
-              <th class="px-6 py-2 font-black uppercase tracking-widest text-[8px]">Problemas</th>
+              <th class="px-6 py-2 font-black uppercase tracking-widest text-[8px] min-w-[22rem]">Problemas</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
@@ -92,13 +92,13 @@ const STATUSES: ImportItemStatus[] = ['ready', 'pending', 'edited', 'skipped', '
                 [class.bg-blue-50]="selected()?.id === item.id">
                 <td class="px-6 py-1.5 text-slate-500 font-bold text-[10px]">{{ item.row_number }}</td>
                 <td class="px-6 py-1.5">
-                  <span class="text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded border"
+                  <span class="text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded border whitespace-nowrap"
                     [class]="statusClass(item.status)">{{ label(item.status) }}</span>
                 </td>
                 @for (col of kind.columns; track col.header) {
                   <td class="px-6 py-1.5 font-bold text-slate-700 text-[11px] max-w-xs truncate">{{ col.value(item) }}</td>
                 }
-                <td class="px-6 py-1.5 text-red-700 font-bold text-[10px]">{{ problems(item) }}</td>
+                <td class="px-6 py-1.5 text-red-700 font-bold text-[10px] min-w-[22rem] max-w-md truncate" [attr.title]="problems(item)">{{ problems(item) }}</td>
               </tr>
             } @empty {
               <tr><td [attr.colspan]="3 + kind.columns.length" class="p-10 text-center text-[11px] font-black uppercase tracking-widest text-slate-400">No hay filas con este filtro.</td></tr>

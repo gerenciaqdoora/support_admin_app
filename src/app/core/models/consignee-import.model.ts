@@ -102,6 +102,8 @@ export interface ParsedSigadFile {
   periods?: string[]; period?: string;
   /** Solo el libro de ventas: documentos por mes de su fecha (para proponer el periodo). */
   periodCounts?: Record<string, number>;
+  /** Solo con archivo complementario (libro de compras oficial): resumen de lo que aportó, para mostrarlo al cargar. */
+  companionNote?: string;
 }
 
 export interface AnnexMunicipality { id: number; code: string; name: string; }

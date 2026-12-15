@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { Observable, map, of, switchMap } from 'rxjs';
 import { TRANSFER_BOOK_ISSUE_LABELS } from '@core/imports/sigad-libro-v1';
 import {
-  AuxiliaryOption, CostCenterOption, TransferBookIssue, TransferBookItem, TransferBookLine, TransferBookLineChoice,
+  AuxiliaryOption, CostCenterOption, TransferBookIssue, TransferBookItem, TransferBookItemEdit, TransferBookLine, TransferBookLineChoice,
 } from '@core/models/transfer-book-import.model';
 import { NotificationService } from '@core/services/notification.service';
 import { TransferBookImportService } from '@core/services/transfer-book-import.service';
@@ -11,7 +12,7 @@ import { ConfirmService } from '../../../shared/confirm-dialog/confirm.service';
 import { statusLabel } from '../../consignee-import/consignee-import.utils';
 import { DialogFooterComponent } from '../../puc-manager/dialogs/shared/footer/footer.component';
 import { DialogHeaderComponent } from '../../puc-manager/dialogs/shared/header/header.component';
-import { balanceState, headerWarnings, issuesOfLine, money, sourceLabel, wholeVoucherIssues } from '../transfer-book-import.utils';
+import { HEADER_HELP, LineCell, balanceState, cellExplanation, headerWarnings, issuesOfLine, money, sourceLabel, wholeVoucherIssues } from '../transfer-book-import.utils';
 
 export interface TransferBookItemDialogData {
   companyId: number;
@@ -32,6 +33,13 @@ export interface BookItemView {
   issueLabels: Record<string, string>;
   skipNotes: Record<string, string>;
   summary?: (item: TransferBookItem) => { label: string; value: string }[];
+  /** Fecha de cabecera que Soporte puede corregir (compras: emisión). `edit` arma lo que se envía a updateItem. */
+  headerDate?: {
+    label: string;
+    value: (item: TransferBookItem) => string | null;
+    source: (item: TransferBookItem) => string;
+    edit: (date: string) => TransferBookItemEdit;
+  };
 }
 
 export const TRANSFER_VIEW: BookItemView = {
@@ -56,7 +64,7 @@ const CONFIRM_ONLY_CODES = ['AUXILIARY_BY_RUT', 'AUXILIARY_BY_NAME', 'COST_CENTE
 @Component({
   selector: 'app-transfer-book-item-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DialogHeaderComponent, DialogFooterComponent],
+  imports: [DialogHeaderComponent, DialogFooterComponent, MatTooltipModule],
   template: `
     <div class="standard-dialog-container relative">
       <app-dialog-header [title]="view.title(item()) + ' · ' + statusText()" [showCloseButton]="true" (closeDialog)="dialogRef.close()"></app-dialog-header>
@@ -67,11 +75,11 @@ const CONFIRM_ONLY_CODES = ['AUXILIARY_BY_RUT', 'AUXILIARY_BY_NAME', 'COST_CENTE
           <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
             <span class="font-semibold text-slate-700">{{ voucher().date ?? 'Sin fecha' }}</span>
             <span class="px-2.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-xs font-semibold uppercase tracking-wide border border-indigo-100">{{ view.typeLabel }}</span>
-            <span class="text-slate-500">Folio
+            <span class="text-slate-500 cursor-help" tabindex="0" [matTooltip]="help.folio" matTooltipClass="sigad-trace-tooltip" matTooltipPosition="above">Folio
               <strong class="text-slate-800">{{ item().result?.folio ? '#' + item().result!.folio : 'se asigna al ejecutar' }}</strong>
             </span>
-            <span class="text-slate-500">Folio externo <strong class="text-slate-800">{{ voucher().type }} {{ voucher().number }}</strong></span>
-            <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-xs font-semibold border border-indigo-100">Importado · SIGAD</span>
+            <span class="text-slate-500 cursor-help" tabindex="0" [matTooltip]="help.external" matTooltipClass="sigad-trace-tooltip" matTooltipPosition="above">Folio externo <strong class="text-slate-800">{{ voucher().type }} {{ voucher().number }}</strong></span>
+            <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-xs font-semibold border border-indigo-100 cursor-help" tabindex="0" [matTooltip]="help.imported" matTooltipClass="sigad-trace-tooltip" matTooltipPosition="above">Importado · SIGAD</span>
           </div>
           @if (!view.summary) {
             <p class="mt-2 text-sm text-slate-600"><span class="font-medium text-slate-700">Glosa:</span> <span class="italic">{{ voucher().gloss || 'Sin glosa' }}</span></p>
@@ -82,6 +90,14 @@ const CONFIRM_ONLY_CODES = ['AUXILIARY_BY_RUT', 'AUXILIARY_BY_NAME', 'COST_CENTE
                 <div><dt class="text-[11px] text-slate-500">{{ s.label }}</dt><dd class="font-semibold text-slate-800">{{ s.value }}</dd></div>
               }
             </dl>
+          }
+          @if (view.headerDate; as hd) {
+            <div class="mt-3 flex flex-wrap items-center gap-2 text-sm">
+              <label for="header-date" class="font-medium text-slate-700">{{ hd.label }}</label>
+              <input id="header-date" type="date" class="border rounded-lg px-2 py-1" [value]="hd.value(item()) ?? ''"
+                     [disabled]="busy() || readOnly()" (change)="saveHeaderDate($any($event.target).value)" aria-describedby="header-date-source" />
+              <span id="header-date-source" class="text-xs text-slate-500">{{ hd.source(item()) }}</span>
+            </div>
           }
           <p class="mt-1 text-xs text-slate-500">{{ view.originText }}</p>
         </section>
@@ -115,7 +131,7 @@ const CONFIRM_ONLY_CODES = ['AUXILIARY_BY_RUT', 'AUXILIARY_BY_NAME', 'COST_CENTE
         <section aria-label="Asiento contable" class="rounded-2xl border border-slate-200 overflow-hidden">
           <div class="px-4 py-2 text-xs font-bold flex items-center justify-between gap-3"
             [class.bg-green-600]="balance().kind === 'square'" [class.bg-pink-600]="balance().kind === 'unbalanced'" [class.bg-amber-500]="balance().kind === 'empty'" [class.text-white]="true">
-            <span>{{ balance().text }}</span>
+            <span class="cursor-help" tabindex="0" [matTooltip]="help.balance" matTooltipClass="sigad-trace-tooltip" matTooltipPosition="above">{{ balance().text }}</span>
             <span class="font-mono">{{ money(totals().debit) }} · {{ money(totals().credit) }}</span>
           </div>
           <div class="overflow-x-auto">
@@ -136,22 +152,24 @@ const CONFIRM_ONLY_CODES = ['AUXILIARY_BY_RUT', 'AUXILIARY_BY_NAME', 'COST_CENTE
                 @for (line of voucher().lines; track line.index) {
                   <tr class="border-t border-slate-200 align-top">
                     <td class="px-3 py-2 font-medium text-slate-800">
-                      {{ line.account_display }} | {{ line.account_name }}
+                      <span class="cursor-help underline decoration-dotted decoration-slate-400 underline-offset-2" tabindex="0" [matTooltip]="explain(line, 'account')" matTooltipClass="sigad-trace-tooltip" matTooltipPosition="above">{{ line.account_display }} | {{ line.account_name }}</span>
                       @if (line.gloss) { <div class="font-normal text-[11px] text-slate-500">{{ line.gloss }}</div> }
                     </td>
                     <td class="px-3 py-2">
+                      <span class="cursor-help underline decoration-dotted decoration-slate-400 underline-offset-2" tabindex="0" [matTooltip]="explain(line, 'auxiliary')" matTooltipClass="sigad-trace-tooltip" matTooltipPosition="above">
                       @if (line.auxiliary_name) {
                         <span class="font-medium text-slate-800">{{ line.auxiliary_name }}</span>
                         <span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-bold"
-                          [class.bg-emerald-50]="line.auxiliary_source === 'code' || line.auxiliary_source === 'chosen' || line.auxiliary_source === 'client'" [class.text-emerald-800]="line.auxiliary_source === 'code' || line.auxiliary_source === 'chosen' || line.auxiliary_source === 'client'"
+                          [class.bg-emerald-50]="line.auxiliary_source === 'code' || line.auxiliary_source === 'chosen' || line.auxiliary_source === 'client' || line.auxiliary_source === 'provider'" [class.text-emerald-800]="line.auxiliary_source === 'code' || line.auxiliary_source === 'chosen' || line.auxiliary_source === 'client' || line.auxiliary_source === 'provider'"
                           [class.bg-amber-50]="line.auxiliary_source === 'rut' || line.auxiliary_source === 'name'" [class.text-amber-800]="line.auxiliary_source === 'rut' || line.auxiliary_source === 'name'">{{ sourceText(line) }}</span>
                       } @else { <span class="text-slate-400">—</span> }
+                      </span>
                     </td>
-                    <td class="px-3 py-2">{{ line.cost_center_name || '—' }}</td>
-                    <td class="px-3 py-2">{{ line.document_number || '—' }}</td>
-                    <td class="px-3 py-2">{{ line.dispatch || '—' }}</td>
-                    <td class="px-3 py-2 text-right font-mono">{{ line.debit ? money(line.debit) : '' }}</td>
-                    <td class="px-3 py-2 text-right font-mono">{{ line.credit ? money(line.credit) : '' }}</td>
+                    <td class="px-3 py-2"><span class="cursor-help" tabindex="0" [matTooltip]="explain(line, 'cost_center')" matTooltipClass="sigad-trace-tooltip" matTooltipPosition="above">{{ line.cost_center_name || '—' }}</span></td>
+                    <td class="px-3 py-2"><span class="cursor-help" tabindex="0" [matTooltip]="explain(line, 'document_number')" matTooltipClass="sigad-trace-tooltip" matTooltipPosition="above">{{ line.document_number || '—' }}</span></td>
+                    <td class="px-3 py-2"><span class="cursor-help" tabindex="0" [matTooltip]="explain(line, 'dispatch')" matTooltipClass="sigad-trace-tooltip" matTooltipPosition="above">{{ line.dispatch || '—' }}</span></td>
+                    <td class="px-3 py-2 text-right font-mono"><span class="cursor-help" tabindex="0" [matTooltip]="explain(line, 'amount')" matTooltipClass="sigad-trace-tooltip" matTooltipPosition="above">{{ line.debit ? money(line.debit) : '' }}</span></td>
+                    <td class="px-3 py-2 text-right font-mono"><span class="cursor-help" tabindex="0" [matTooltip]="explain(line, 'amount')" matTooltipClass="sigad-trace-tooltip" matTooltipPosition="above">{{ line.credit ? money(line.credit) : '' }}</span></td>
                   </tr>
                   @for (li of lineIssues(line); track li.issue.code + li.issue.message) {
                     <tr [class.bg-red-50]="li.error" [class.bg-amber-50]="!li.error">
@@ -264,6 +282,7 @@ export class TransferBookItemPanelComponent {
   readonly pendingCount = computed(() => this.item().errors.length + this.item().warnings.filter((w) => !w.verified).length);
 
   readonly money = money;
+  readonly help = HEADER_HELP;
   readonly action = 'mt-2 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 px-3 py-1.5 rounded-lg bg-blue-600 text-white text-[10px] font-black uppercase tracking-widest';
   readonly actionSecondary = 'cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-800 text-[10px] font-black uppercase tracking-widest';
 
@@ -275,6 +294,7 @@ export class TransferBookItemPanelComponent {
 
   statusText(): string { return statusLabel(this.item().status); }
   label(code: string): string { return this.view.issueLabels[code] ?? code; }
+  explain(line: TransferBookLine, cell: LineCell): string { return cellExplanation(line, cell); }
   sourceText(line: TransferBookLine): string { return sourceLabel(line.auxiliary_source); }
   confirmOnly(code: string): boolean { return CONFIRM_ONLY_CODES.includes(code); }
   pickerCode(code: string): boolean { return AUXILIARY_PICKER_CODES.includes(code) && code !== 'AUXILIARY_NOT_ASSOCIATED'; }
@@ -373,6 +393,13 @@ export class TransferBookItemPanelComponent {
       },
       error: (err: { error?: { message?: string } }) => this._notification.error(err?.error?.message ?? 'No se pudo cambiar la cuenta.'),
     };
+  }
+
+  /** Guarda la fecha de cabecera corregida (compras: emisión) como decisión de Soporte. */
+  saveHeaderDate(value: string): void {
+    const hd = this.view.headerDate;
+    if (!hd || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return;
+    this.run(this._api.updateItem(this.data.companyId, this.item().id, hd.edit(value)), 'Fecha guardada.');
   }
 
   private choose(choice: TransferBookLineChoice, message: string, silent = false): void {

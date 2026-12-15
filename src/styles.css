@@ -286,6 +286,20 @@
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.25);
 }
 
+/* Tooltips del asiento de la importación de libros SIGAD: varias líneas, más anchos que el de consignatarios. */
+.sigad-trace-tooltip .mdc-tooltip__surface {
+  background: #172b4d;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.45;
+  padding: 8px 12px;
+  border-radius: 8px;
+  max-width: 380px;
+  white-space: pre-line;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.25);
+}
+
 /* Popup de confirmación estándar (ConfirmService): esquinas amplias como el diseño de baja de suscriptor. */
 .confirm-dialog-panel .mdc-dialog__surface {
   border-radius: 2.5rem !important;

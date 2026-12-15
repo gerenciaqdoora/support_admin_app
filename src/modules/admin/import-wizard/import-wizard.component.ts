@@ -14,7 +14,7 @@ import { ImportWizardRouteData } from './import-wizard.resolver';
 import { NotApplicableDeclaration, NotApplicableDialogComponent } from './not-applicable-dialog/not-applicable-dialog.component';
 import {
   StepBucket, StepFilter, bucketClass, bucketLabel, countByStatus, dependencyTitles, filterSteps, nextStep,
-  notApplicableLabel, openLabel, paginate, progressPercent, segmentWidth, stepBucket, stepLink, summaryText,
+  notApplicableLabel, openLabel, openPeriodSession, paginate, progressPercent, segmentWidth, stepBucket, stepLink, summaryText,
 } from './import-wizard.utils';
 
 const ALERT = 'import-wizard';
@@ -34,7 +34,7 @@ const FILTERS: { key: StepFilter; label: string }[] = [
     <div class="h-full flex flex-col bg-[#f8fafc] text-slate-800 overflow-hidden font-sans">
       <div class="bg-white border-b border-slate-200 px-8 py-3 flex justify-between items-center shrink-0 z-50 shadow-sm relative">
         <div class="flex items-center gap-5">
-          <a routerLink="/subscribers" aria-label="Volver a suscriptores" class="w-10 h-10 rounded-xl bg-slate-50 flex items-center justify-center text-slate-400 border border-slate-100 hover:bg-slate-100">‹</a>
+          <a [routerLink]="backLink()" aria-label="Volver al perfil del suscriptor" class="w-10 h-10 rounded-xl bg-slate-50 flex items-center justify-center text-slate-400 border border-slate-100 hover:bg-slate-100">‹</a>
           <div class="relative">
             <div class="w-1.5 h-10 bg-blue-600 rounded-full"></div>
             <div class="absolute inset-0 bg-blue-600 blur-lg opacity-20"></div>
@@ -67,7 +67,7 @@ const FILTERS: { key: StepFilter; label: string }[] = [
               @if (next(); as n) {
                 <span class="text-[10px] font-black uppercase tracking-widest text-slate-500">Siguiente: <span class="text-slate-900">{{ n.title }}</span></span>
                 @if (link(n); as l) {
-                  <a [routerLink]="l" class="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-black uppercase tracking-widest">{{ openText(n) }}</a>
+                  <a [routerLink]="l" [queryParams]="openQuery(n)" class="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-black uppercase tracking-widest">{{ openText(n) }}</a>
                 }
               } @else {
                 <span class="text-[10px] font-black uppercase tracking-widest text-emerald-700">Carga inicial completa</span>
@@ -121,7 +121,7 @@ const FILTERS: { key: StepFilter; label: string }[] = [
                         @if (bucketOf(step) === 'blocked') {
                           <span class="inline-block px-3 py-1 rounded-lg bg-slate-100 text-slate-400 text-[9px] font-black uppercase tracking-widest cursor-not-allowed" aria-disabled="true">{{ openText(step) }}</span>
                         } @else {
-                          <a [routerLink]="l" class="inline-block px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[9px] font-black uppercase tracking-widest transition-all active:scale-95">{{ openText(step) }}</a>
+                          <a [routerLink]="l" [queryParams]="openQuery(step)" class="inline-block px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[9px] font-black uppercase tracking-widest transition-all active:scale-95">{{ openText(step) }}</a>
                         }
                       }
                     </td>
@@ -161,6 +161,25 @@ const FILTERS: { key: StepFilter; label: string }[] = [
                                     @if (a.pending_rows > 0 && link(step); as l) {
                                       <a [routerLink]="l" [queryParams]="{ session: a.session_id }"
                                         class="text-blue-700 underline hover:text-blue-900 focus-visible:outline-2 focus-visible:outline-blue-600">Retomar ({{ a.pending_rows }})</a>
+                                    }
+                                  </span>
+                                </li>
+                              }
+                            </ul>
+                          </div>
+                        }
+                        @if (step.repeatable && step.periods?.length) {
+                          <div class="mt-3">
+                            <p class="text-[10px] font-black uppercase tracking-widest text-slate-600">Meses del libro ({{ step.periods!.length }})</p>
+                            <ul class="mt-1 grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1">
+                              @for (p of step.periods!; track p.period) {
+                                <li class="flex items-baseline justify-between gap-3 text-[11px] text-slate-700">
+                                  <span class="font-mono font-bold">{{ p.period }}</span>
+                                  <span class="shrink-0 flex items-baseline gap-2 font-bold text-slate-600">
+                                    {{ p.imported }} importados
+                                    @if ((p.open || p.pending_rows > 0) && link(step); as l) {
+                                      <a [routerLink]="l" [queryParams]="{ session: p.session_id }"
+                                        class="text-blue-700 underline hover:text-blue-900 focus-visible:outline-2 focus-visible:outline-blue-600">{{ p.open ? 'Continuar' : 'Retomar' }} ({{ p.pending_rows }})</a>
                                     }
                                   </span>
                                 </li>
@@ -245,6 +264,8 @@ export class ImportWizardComponent implements OnDestroy {
   readonly alertName = ALERT;
 
   readonly overview = signal<ImportWizardOverview | null>(this.data.overview);
+  /** Perfil del suscriptor de la empresa; si no se conoce (error al cargar), la lista de suscriptores. */
+  readonly backLink = computed(() => { const id = this.overview()?.subscriber_id; return id ? ['/subscribers', id] : ['/subscribers']; });
   readonly busy = signal(false);
   readonly percent = computed(() => {
     const o = this.overview();
@@ -290,7 +311,9 @@ export class ImportWizardComponent implements OnDestroy {
   summary(step: ImportStep): string { return summaryText(step); }
   notApplicableText(step: ImportStep): string { return notApplicableLabel(step.not_applicable); }
   deps(step: ImportStep): string { return dependencyTitles(step, this.steps()).join(', '); }
-  openText(step: ImportStep): string { return openLabel(step.status, step.repeatable, !!step.reimport, step.code); }
+  openText(step: ImportStep): string { return openLabel(step.status, step.repeatable, !!step.reimport, step.code, openPeriodSession(step) !== null); }
+  /** Con una sesión abierta en un libro mensual, el botón la retoma; sin ella abre la pantalla para cargar otro mes. */
+  openQuery(step: ImportStep): { session: number } | null { const id = openPeriodSession(step); return id ? { session: id } : null; }
   reimportNote(step: ImportStep): string { return reimportText(step.reimport); }
   link(step: ImportStep): (string | number)[] | null { return stepLink(step.code, this.companyId); }
   isOpen(code: string): boolean { return this.expanded() === code; }
