@@ -12,6 +12,7 @@ import { SALE_BOOK_KIND } from '@modules/admin/sale-book-import/sale-book-import
 import { PURCHASE_BOOK_KIND } from '@modules/admin/purchase-book-import/purchase-book-import.kind';
 import { HONORARIUM_BOOK_KIND } from '@modules/admin/honorarium-book-import/honorarium-book-import.kind';
 import { INCOME_BOOK_KIND } from '@modules/admin/income-book-import/income-book-import.kind';
+import { EGRESS_BOOK_KIND } from '@modules/admin/egress-book-import/egress-book-import.kind';
 import { DISBURSEMENT_KIND } from '@modules/admin/disbursement-import/disbursement-import.kind';
 import { PAYABLE_DISBURSEMENT_KIND } from '@modules/admin/payable-disbursement-import/payable-disbursement-import.kind';
 import { importWizardResolver } from '@modules/admin/import-wizard/import-wizard.resolver';
@@ -236,6 +237,13 @@ export const routes: Routes = [
           import('@modules/admin/consignee-import/consignee-import.component').then((m) => m.ConsigneeImportComponent),
         resolve: { importData: consigneeImportResolver },
         data: { breadcrumb: 'Importar libro de ingresos', kind: INCOME_BOOK_KIND },
+      },
+      {
+        path: 'admin/egress-book-import/:companyId',
+        loadComponent: () =>
+          import('@modules/admin/consignee-import/consignee-import.component').then((m) => m.ConsigneeImportComponent),
+        resolve: { importData: consigneeImportResolver },
+        data: { breadcrumb: 'Importar libro de egresos', kind: EGRESS_BOOK_KIND },
       },
     ],
   },

@@ -7,7 +7,7 @@ export interface IncomePayment {
 }
 
 /** Línea de contrapartida de la operación: modo de Tesorería y lado si va contra el normal. */
-export interface IncomeApplication { index: number; flow: 'PROVISION' | 'MANUAL' | 'DIRECTO'; side: 'debit' | 'credit' | null; amount: number; }
+export interface IncomeApplication { index: number; flow: 'PROVISION' | 'MANUAL' | 'DIRECTO' | 'DESEMBOLSO'; side: 'debit' | 'credit' | null; amount: number; }
 
 /** Plan de Tesorería que calcula el servidor: I (ingreso) o E (egreso, banco al Haber). */
 export interface IncomeTreasuryPlan { type: 'I' | 'E'; net: number; payments: IncomePayment[]; applications: IncomeApplication[]; }
