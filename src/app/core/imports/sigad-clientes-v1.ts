@@ -1,3 +1,4 @@
+import { ALTERNATE_ISSUE_LABELS } from './alternate-codes';
 /**
  * Formato aceptado para la importación masiva de consignatarios: "Listado de clientes" de SIGAD.
  * Espejo de qdoora-api/app/Support/Imports/SigadClientesV1.php: todo cambio va en ambos archivos.
@@ -32,6 +33,7 @@ export const ISSUE_LABELS: Record<string, string> = {
   LEGAL_REP_NOT_ALLOWED: 'Natural con representantes', LEGAL_REP_NAME_REQUIRED: 'Representante sin nombre',
   LEGAL_REP_RUT_INVALID: 'RUT de representante inválido', LEGAL_REP_EMAIL_INVALID: 'Email de representante inválido',
   BRANCH_PENDING: 'Sucursal por elegir', BROKEN_CHARACTERS: 'Caracteres corregidos',
+  ...ALTERNATE_ISSUE_LABELS,
 };
 
 /** Nombre legible de cada columna del listado SIGAD que se muestra en la vista de trabajo (la clave es la letra de la hoja). */

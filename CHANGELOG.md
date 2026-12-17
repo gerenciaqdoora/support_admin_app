@@ -4,6 +4,8 @@ Todos los cambios notables de este proyecto serán documentados en este archivo.
 
 ---
 
+- [2026-12-17] feat(importaciones): códigos SIGAD alternativos (sección y diálogo «misma ficha», «Agrupar repetidos», conservar los códigos de las sucursales y panel «Códigos SIGAD» con recordar y olvidar en los libros 8 a 13)
+
 - [2026-12-16] feat(importaciones): paso 13 Libro de Egresos de SIGAD (fábrica sigadTreasuryKind compartida con ingresos, parser y ruta del paso)
 
 - [2026-12-15] feat(importaciones): paso 12 Libro de Ingresos de SIGAD con medios de pago editables en el modal de la fila

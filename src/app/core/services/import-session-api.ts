@@ -5,6 +5,8 @@ import {
   ConsigneeImportProgress, ConsigneeImportSession, ImportBackup, ImportHistoryPage, ImportItemFilters, MasterAccountOptions, Paginated, ParsedSigadFile, ParsedSigadRow, RetryFailedResult, FinalizeResult, SkipItemsResult, ImportItemStatus,
 } from '../models/consignee-import.model';
 
+import { AlternateCandidates, GroupDuplicatesResult } from '../models/import-alternate.model';
+
 export interface ApiEnvelope<T> { data: T; message: string; }
 
 /** Lo mínimo que la pantalla de importación necesita de los requisitos de cada importación. */
@@ -115,6 +117,17 @@ export abstract class ImportSessionApi<TItem, TNormalized> {
     if (query.backupId) params = params.set('backup_id', query.backupId);
     if (query.search) params = params.set('search', query.search);
     return this.data(this._http.get<ApiEnvelope<ImportHistoryPage>>(`${this.prefix(companyId)}/session/${sessionId}/history`, { params }));
+  }
+
+  /** Destinos para «Es la misma ficha que…»: filas del archivo y fichas del tipo de la cuenta (las parecidas primero). */
+  alternateCandidates(companyId: number, itemId: number, search: string) {
+    const params = new HttpParams().set('search', search);
+    return this.data(this._http.get<ApiEnvelope<AlternateCandidates>>(`${this.prefix(companyId)}/items/${itemId}/alternate-candidates`, { params }));
+  }
+
+  /** Resuelve en bloque los repetidos por RUT o documento: la primera fila queda principal y las demás, códigos alternativos. */
+  groupDuplicates(companyId: number, sessionId: number, code: string) {
+    return this.data(this._http.post<ApiEnvelope<GroupDuplicatesResult>>(`${this.prefix(companyId)}/session/${sessionId}/items/group-duplicates`, { code }));
   }
 
   skipItem(companyId: number, itemId: number) { return this.data(this._http.post<ApiEnvelope<TItem>>(`${this.prefix(companyId)}/items/${itemId}/skip`, {})); }

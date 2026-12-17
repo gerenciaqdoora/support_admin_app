@@ -1,4 +1,5 @@
 import { RutFormatPipe } from '@core/pipes/rut-format.pipe';
+import { ImportResolution } from '@core/models/import-alternate.model';
 import { ChangeDetectionStrategy, Component, effect, inject, signal, untracked } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
@@ -10,6 +11,7 @@ import { PROVEEDORES_V1 } from '@core/imports/proveedores-v1';
 import { statusLabel } from '../../consignee-import/consignee-import.utils';
 import { DialogHeaderComponent } from '../../puc-manager/dialogs/shared/header/header.component';
 import { DialogFooterComponent } from '../../puc-manager/dialogs/shared/footer/footer.component';
+import { AlternateCodeSectionComponent } from '../../import-alternates/alternate-code-section.component';
 
 export interface SupplierItemDialogData {
   companyId: number;
@@ -25,7 +27,7 @@ export interface SupplierItemDialogData {
 @Component({
   selector: 'app-supplier-item-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, DialogHeaderComponent, DialogFooterComponent, RutFormatPipe],
+  imports: [ReactiveFormsModule, DialogHeaderComponent, DialogFooterComponent, RutFormatPipe, AlternateCodeSectionComponent],
   template: `
     <div class="standard-dialog-container relative">
       <app-dialog-header [title]="'Fila ' + item().row_number + ' · ' + statusText()" [showCloseButton]="true" (closeDialog)="dialogRef.close()"></app-dialog-header>
@@ -48,6 +50,9 @@ export interface SupplierItemDialogData {
             </ul>
           </section>
         }
+
+        <app-alternate-code-section [companyId]="data.companyId" [item]="item()" [api]="_api" [disabled]="item().status === 'imported'"
+          (resolve)="saveResolution($event)" />
 
         @if (candidates().length) {
           <section class="rounded-2xl border border-blue-200 bg-blue-50/60 px-4 py-3" aria-label="Fichas existentes con este nombre">
@@ -174,12 +179,12 @@ export interface SupplierItemDialogData {
 })
 export class SupplierItemPanelComponent {
   readonly dialogRef = inject<MatDialogRef<SupplierItemPanelComponent>>(MatDialogRef);
-  private readonly data = inject<SupplierItemDialogData>(MAT_DIALOG_DATA);
+  protected readonly data = inject<SupplierItemDialogData>(MAT_DIALOG_DATA);
 
   readonly item = signal<SupplierImportItem>(this.data.item);
   readonly busy = signal(false);
 
-  private _api = this.data.api;
+  protected readonly _api = this.data.api;
   private _notification = inject(NotificationService);
   private _fb = inject(FormBuilder);
 
@@ -231,8 +236,22 @@ export class SupplierItemPanelComponent {
     const normalized: NormalizedSupplier = {
       code: raw.code?.trim() || null, rut, name, account_code: current.account_code,
       name_choice: choice !== undefined ? choice : (unchanged ? current.name_choice : null),
+      // «Misma ficha»: se reenvía en cada guardado; el servidor la descarta solo si la fila cambió.
+      ...(current.resolution ? { resolution: current.resolution } : {}),
     };
     this.run(this._api.updateItem(this.data.companyId, this.item().id, normalized), message, closeOnSuccess);
+  }
+
+  /** Marca o quita «misma ficha»: se guarda la fila con su resolución y el servidor la evalúa. */
+  saveResolution(resolution: ImportResolution | null): void {
+    const raw = this.form.getRawValue();
+    const current = this.item().normalized;
+    const normalized: NormalizedSupplier = {
+      code: raw.code?.trim() || null, rut: raw.rut?.trim() || null, name: raw.name?.trim() || null, account_code: current.account_code,
+      name_choice: current.name_choice, ...(resolution ? { resolution } : {}),
+    };
+    this.run(this._api.updateItem(this.data.companyId, this.item().id, normalized),
+      resolution ? 'Marcada como código alternativo.' : 'Se quitó el código alternativo.', false);
   }
 
   /** Éxito: avisa con la notificación del portal y cierra el diálogo (salvo que se pida seguir editando). En error se mantiene abierto. */

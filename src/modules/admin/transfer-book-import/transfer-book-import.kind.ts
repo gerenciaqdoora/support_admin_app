@@ -1,3 +1,4 @@
+import { SIGAD_CODES_ACTION } from './sigad-codes-panel/sigad-codes-action';
 import { ImportItem, ImportKind } from '@core/imports/import-kind';
 import { TRANSFER_BOOK_ISSUE_LABELS } from '@core/imports/sigad-libro-v1';
 import { TransferBookItem } from '@core/models/transfer-book-import.model';
@@ -73,5 +74,5 @@ export const TRANSFER_BOOK_KIND: ImportKind = {
         panelClass: 'dialog-panel', width: '1000px', maxWidth: '96vw', maxHeight: '92vh',
         data: { companyId, sessionId, api: api as TransferBookImportService, onChanged },
       }),
-  }],
+  }, SIGAD_CODES_ACTION],
 };

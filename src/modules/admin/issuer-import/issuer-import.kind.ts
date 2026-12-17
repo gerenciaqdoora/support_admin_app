@@ -32,6 +32,7 @@ export const ISSUER_KIND: ImportKind = {
   parser: IssuerImportParserService,
   issueLabels: SUPPLIER_ISSUE_LABELS,
   bulkVerifyCodes: ['BROKEN_CHARACTERS'],
+  groupDuplicateCodes: ['RUT_DUPLICATED'],
   columns: [
     { header: 'Código', widthClass: 'w-28', value: (i) => (i as SupplierImportItem).normalized.code ?? '' },
     { header: 'RUT', widthClass: 'w-36', value: (i) => formatRut((i as SupplierImportItem).normalized.rut) },

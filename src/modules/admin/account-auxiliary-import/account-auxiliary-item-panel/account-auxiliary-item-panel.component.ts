@@ -6,10 +6,12 @@ import { AccountAuxiliaryCandidate, AccountAuxiliaryItem, DocumentTypeCode, Norm
 import { ImportSessionApi } from '@core/services/import-session-api';
 import { NotificationService } from '@core/services/notification.service';
 import { RutFormatPipe } from '@core/pipes/rut-format.pipe';
+import { ImportResolution } from '@core/models/import-alternate.model';
 import { statusLabel } from '../../consignee-import/consignee-import.utils';
 import { candidateKindLabel, documentLabel, matchCriterionLabel } from '../account-auxiliary-import.utils';
 import { DialogFooterComponent } from '../../puc-manager/dialogs/shared/footer/footer.component';
 import { DialogHeaderComponent } from '../../puc-manager/dialogs/shared/header/header.component';
+import { AlternateCodeSectionComponent } from '../../import-alternates/alternate-code-section.component';
 
 export interface AccountAuxiliaryItemDialogData {
   companyId: number;
@@ -26,7 +28,7 @@ export interface AccountAuxiliaryItemDialogData {
 @Component({
   selector: 'app-account-auxiliary-item-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, RutFormatPipe, DialogHeaderComponent, DialogFooterComponent],
+  imports: [ReactiveFormsModule, RutFormatPipe, DialogHeaderComponent, DialogFooterComponent, AlternateCodeSectionComponent],
   template: `
     <div class="standard-dialog-container relative">
       <app-dialog-header [title]="'Fila ' + item().row_number + ' · ' + statusText()" [showCloseButton]="true" (closeDialog)="dialogRef.close()"></app-dialog-header>
@@ -41,6 +43,9 @@ export interface AccountAuxiliaryItemDialogData {
             </ul>
           </section>
         }
+
+        <app-alternate-code-section [companyId]="data.companyId" [item]="item()" [api]="_api" [disabled]="item().status === 'imported'"
+          (resolve)="saveResolution($event)" />
 
         @if (candidates().length) {
           <section class="rounded-2xl border border-blue-200 bg-blue-50/60 px-4 py-3" aria-labelledby="cand-title">
@@ -210,12 +215,12 @@ export interface AccountAuxiliaryItemDialogData {
 })
 export class AccountAuxiliaryItemPanelComponent {
   readonly dialogRef = inject<MatDialogRef<AccountAuxiliaryItemPanelComponent>>(MatDialogRef);
-  private readonly data = inject<AccountAuxiliaryItemDialogData>(MAT_DIALOG_DATA);
+  protected readonly data = inject<AccountAuxiliaryItemDialogData>(MAT_DIALOG_DATA);
 
   readonly item = signal<AccountAuxiliaryItem>(this.data.item);
   readonly busy = signal(false);
 
-  private readonly _api = this.data.api;
+  protected readonly _api = this.data.api;
   private readonly _notification = inject(NotificationService);
   private readonly _fb = inject(FormBuilder);
 
@@ -262,6 +267,18 @@ export class AccountAuxiliaryItemPanelComponent {
   }
 
   createNew(): void { this.persist('Se creará una ficha nueva.', false, { type: 'create_new' }); }
+
+  /** Marca o quita «misma ficha» (código alternativo): se guarda la fila con esa resolución y el servidor la evalúa. */
+  saveResolution(resolution: ImportResolution | null): void {
+    const raw = this.form.getRawValue();
+    const normalized: NormalizedAccountAuxiliary = {
+      code: raw.code?.trim() || null, name: raw.name?.trim() || null, rut: raw.rut?.trim() || null,
+      document_type: (raw.document_type || null) as DocumentTypeCode | null, person_type: (raw.person_type || null) as PersonType | null,
+      ...(resolution ? { resolution } : {}),
+    };
+    this.run(this._api.updateItem(this.data.companyId, this.item().id, normalized),
+      resolution ? 'Marcada como código alternativo.' : 'Se quitó el código alternativo.', false);
+  }
 
   verify(code: string): void { this.run(this._api.verifyItem(this.data.companyId, this.item().id, [code]), 'Confirmado.', false); }
   save(): void { this.persist('Fila guardada.'); }

@@ -39,6 +39,7 @@ export const ACCOUNT_AUXILIARY_KIND: ImportKind = {
   parser: AccountAuxiliaryParserService,
   issueLabels: ACCOUNT_AUXILIARY_ISSUE_LABELS,
   bulkVerifyCodes: ['BROKEN_CHARACTERS', 'AUXILIARY_TO_CREATE'],
+  groupDuplicateCodes: ['DOCUMENT_DUPLICATED'],
   bulkVerifyConfirm: {
     AUXILIARY_TO_CREATE: (items) => ({
       title: '¿Crear las fichas básicas?',

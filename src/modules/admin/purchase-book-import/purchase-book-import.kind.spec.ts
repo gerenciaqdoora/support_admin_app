@@ -17,7 +17,7 @@ describe('PURCHASE_BOOK_KIND', () => {
     expect(PURCHASE_BOOK_KIND.periodStep).toBe(true);
     expect(PURCHASE_BOOK_KIND.periodAnyMonth).toBeFalsy();
     expect(PURCHASE_BOOK_KIND.companionFile?.accept).toBe('.xls,.xlsx');
-    expect(PURCHASE_BOOK_KIND.headerActions?.map((a) => a.label)).toEqual(['Cuentas del libro']);
+    expect(PURCHASE_BOOK_KIND.headerActions?.map((a) => a.label)).toEqual(['Cuentas del libro', 'Códigos SIGAD']);
   });
 
   it('muestra fecha, emisión con su fuente, tipo, folio, Número, proveedor, líneas y total', () => {

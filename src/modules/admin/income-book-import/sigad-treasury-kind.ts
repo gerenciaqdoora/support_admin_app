@@ -1,3 +1,4 @@
+import { SIGAD_CODES_ACTION } from '../transfer-book-import/sigad-codes-panel/sigad-codes-action';
 import { ProviderToken } from '@angular/core';
 import { ImportFileParser, ImportItem, ImportKind } from '@core/imports/import-kind';
 import { IncomeBookItem } from '@core/models/income-book-import.model';
@@ -118,6 +119,6 @@ export function sigadTreasuryKind(cfg: SigadTreasuryKindConfig): ImportKind {
           panelClass: 'dialog-panel', width: '1000px', maxWidth: '96vw', maxHeight: '92vh',
           data: { companyId, sessionId, api: api as IncomeBookImportService, onChanged, issueLabels: cfg.issueLabels },
         }),
-    }],
+    }, SIGAD_CODES_ACTION],
   };
 }

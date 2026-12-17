@@ -1,4 +1,5 @@
 import { ImportInfo, ImportIssue, ImportItemStatus, ImportWarning } from './consignee-import.model';
+import { ImportResolution } from './import-alternate.model';
 
 export interface SupplierCandidate { id: number; rut: string; name: string; }
 export interface SupplierIssue extends ImportIssue { candidates?: SupplierCandidate[]; }
@@ -6,6 +7,8 @@ export interface SupplierIssue extends ImportIssue { candidates?: SupplierCandid
 export interface NormalizedSupplier {
   code: string | null; rut: string | null; name: string | null; account_code: string | null;
   name_choice: 'keep_existing' | 'replace' | null;
+  /** «Misma ficha»: el código de la fila se agrega como alternativo. Lo sella el servidor; se reenvía tal cual al guardar. */
+  resolution?: ImportResolution | null;
 }
 
 export type SupplierSkipReason = 'already_in_role' | 'manual';

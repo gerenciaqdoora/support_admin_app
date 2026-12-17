@@ -1,3 +1,4 @@
+import { ImportResolution } from './import-alternate.model';
 import { ImportInfo, ImportIssue, ImportItemStatus, ImportWarning } from './consignee-import.model';
 
 export type AccountAction = 'continue' | 'match_by_name' | 'change_account' | 'cancel';
@@ -39,9 +40,9 @@ export interface MatchedAuxiliary {
   document_type: DocumentTypeCode | null; rut: string | null;
 }
 
-/** Decisión de Soporte sobre una fila: crear una ficha nueva aunque exista otra con el mismo nombre. */
+/** Decisión de Soporte sobre una fila: crear una ficha nueva aunque exista otra con el mismo nombre, o «misma ficha» (código alternativo). */
 /** `for` es la huella de la fila que el servidor guarda al resolver: se reenvía tal cual en los guardados siguientes. */
-export type RowResolution = { type: 'create_new'; for?: string };
+export type RowResolution = ImportResolution;
 
 export interface NormalizedAccountAuxiliary {
   code: string | null; name: string | null; rut: string | null;

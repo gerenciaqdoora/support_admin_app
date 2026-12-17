@@ -1,4 +1,5 @@
 import { ImportItemStatus } from './consignee-import.model';
+import { RememberablePair } from './import-alternate.model';
 
 /** Cómo se halló el auxiliar de una línea: por código de la cuenta, RUT, nombre, elegido por Soporte o la contraparte del documento (cliente de una venta, proveedor de una compra). */
 export type AuxiliarySource = 'code' | 'rut' | 'name' | 'chosen' | 'client' | 'provider' | null;
@@ -34,6 +35,8 @@ export interface TransferBookItemEdit { lines: TransferBookLineChoice[]; }
 export interface TransferBookIssue {
   code: string; message: string; lines: number[]; level?: 'warning' | 'info'; verified?: boolean;
   account_code?: string; auxiliary_id?: number | null; known?: boolean; suggested_kind?: 'RUT' | 'CONCEPT' | null; candidates?: number[];
+  /** El código de análisis de la línea no es conocido por la cuenta: Soporte puede recordarlo para la ficha elegida. */
+  rememberable?: RememberablePair;
 }
 
 export interface TransferBookItem {
@@ -51,3 +54,14 @@ export interface TransferBookAccountSummary {
 
 export interface AuxiliaryOption { id: number; name: string; kind: 'RUT' | 'CONCEPT'; associated: boolean; }
 export interface CostCenterOption { id: number; name: string; }
+
+/** Un par (cuenta, código de análisis) del libro: por resolver (con sugerencia) o recordado en esta sesión. */
+export interface SigadCodeRow {
+  account_code: string; display: string; kind: 'RUT' | 'CONCEPT' | null; analysis_code: string; analysis_name: string | null; lines: number | null;
+  /** `associated`: la ficha ya está asociada a la cuenta; si no, recordar exige asociarla antes. */
+  suggestion?: { auxiliary_id: number; name: string; source: 'rut' | 'name' | 'similar'; associated: boolean } | null;
+  /** Solo los recordados: la ficha a la que pertenece el código. */
+  auxiliary_id?: number; auxiliary_name?: string | null;
+}
+
+export interface RememberCodeResult { items_reevaluated: number; lines_resolved: number; }

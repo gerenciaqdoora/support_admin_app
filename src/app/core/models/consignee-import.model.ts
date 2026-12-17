@@ -1,18 +1,25 @@
 import type { ImportReimport } from '../imports/reimport';
 import type { AccountCheck } from './supplier-import.model';
+import type { AlternateHint, AlternateTargetInfo, ImportResolution } from './import-alternate.model';
 
 export type ImportItemStatus = 'pending' | 'edited' | 'ready' | 'skipped' | 'imported' | 'failed';
 export type ImportSessionStatus = 'initialized' | 'in_progress' | 'processing' | 'paused' | 'completed' | 'aborted' | 'error';
 export type SkipReason = 'inactive' | 'already_consignee' | 'branch_discarded' | 'manual';
 
-export interface ImportIssue { code: string; field: string | null; message: string; }
+export interface ImportIssue { code: string; field: string | null; message: string; /** Destino propuesto para marcar la fila como «misma ficha» (código alternativo). */ alternate?: AlternateHint; }
 export interface ImportWarning extends ImportIssue {
   level: 'warning'; original: string; suggested: string;
   /** Caracteres dañados que no se pudieron deducir: no se verifica, se corrige editando la fila. */
   needs_edit?: boolean;
   verified: boolean; verified_by: number | null; verified_at: string | null; bulk: boolean;
 }
-export interface ImportInfo { code: string; level: 'info'; field: null; message: string; }
+export interface ImportInfo {
+  code: string; level: 'info'; field: null; message: string;
+  /** ALTERNATE_CODE: a qué fila o ficha se agrega el código. */
+  target?: AlternateTargetInfo;
+  /** SIMILAR_NAME: fichas de concepto con un nombre parecido. */
+  candidates?: { id: number; name: string; kind: 'RUT' | 'CONCEPT' }[];
+}
 
 export interface LegalRepresentativeRow { kind: 'IMPO' | 'EXPO'; name: string; rut: string; email: string | null; is_default: boolean; }
 
@@ -22,6 +29,8 @@ export interface NormalizedConsignee {
   email: string | null; phone: string | null; giro: string | null;
   legal_representatives: LegalRepresentativeRow[];
   external_code: string | null;
+  /** «Misma ficha» (sucursal que conserva su código). Lo sella el servidor; se reenvía tal cual al guardar. */
+  resolution?: ImportResolution | null;
 }
 
 export interface ConsigneeImportItem {

@@ -26,5 +26,8 @@ export class ConsigneeImportService extends ImportSessionApi<ConsigneeImportItem
     return this.data(this._http.post<ApiEnvelope<ConsigneeImportSession>>(`${this.prefix(companyId)}/session`, form));
   }
 
-  chooseBranch(companyId: number, itemId: number) { return this.data(this._http.post<ApiEnvelope<{ chosen: number; skipped_ids: number[] }>>(`${this.prefix(companyId)}/items/${itemId}/choose-branch`, {})); }
+  /** `keepCodes`: las otras sucursales conservan su código SIGAD como alternativo de la elegida (en vez de descartarse). */
+  chooseBranch(companyId: number, itemId: number, keepCodes = false) {
+    return this.data(this._http.post<ApiEnvelope<{ chosen: number; skipped_ids: number[] }>>(`${this.prefix(companyId)}/items/${itemId}/choose-branch`, { keep_codes: keepCodes }));
+  }
 }

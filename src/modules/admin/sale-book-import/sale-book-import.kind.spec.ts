@@ -11,7 +11,7 @@ describe('SALE_BOOK_KIND', () => {
   it('es un paso por periodo libre con «Cuentas del libro»', () => {
     expect(SALE_BOOK_KIND.periodStep).toBe(true);
     expect(SALE_BOOK_KIND.periodAnyMonth).toBe(true);
-    expect(SALE_BOOK_KIND.headerActions?.map((a) => a.label)).toEqual(['Cuentas del libro']);
+    expect(SALE_BOOK_KIND.headerActions?.map((a) => a.label)).toEqual(['Cuentas del libro', 'Códigos SIGAD']);
   });
 
   it('muestra fecha, tipo, folio, cliente, líneas y total de la venta', () => {

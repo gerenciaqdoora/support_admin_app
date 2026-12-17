@@ -1,9 +1,9 @@
 import { HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { SIGAD_LIBRO_V1 } from '../imports/sigad-libro-v1';
-import { ConsigneeImportSession, ParsedSigadFile } from '../models/consignee-import.model';
+import { ConsigneeImportSession, Paginated, ParsedSigadFile } from '../models/consignee-import.model';
 import {
-  AuxiliaryOption, CostCenterOption, TransferBookAccountSummary, TransferBookItem, TransferBookItemEdit,
+  AuxiliaryOption, CostCenterOption, RememberCodeResult, SigadCodeRow, TransferBookAccountSummary, TransferBookItem, TransferBookItemEdit,
 } from '../models/transfer-book-import.model';
 import { ApiEnvelope, ImportRequirementsBase, ImportSessionApi } from './import-session-api';
 
@@ -47,6 +47,25 @@ export class TransferBookImportService extends ImportSessionApi<TransferBookItem
   auxiliaryOptions(companyId: number, sessionId: number, code: string, search: string) {
     const params = new HttpParams().set('search', search);
     return this.data(this._http.get<ApiEnvelope<AuxiliaryOption[]>>(`${this.prefix(companyId)}/session/${sessionId}/accounts/${code}/auxiliaries`, { params }));
+  }
+
+  /** Códigos SIGAD de la sesión por (cuenta, código): por resolver (con sugerencia) o recordados en esta sesión. */
+  sigadCodes(companyId: number, sessionId: number, query: { status: 'unknown' | 'remembered'; page: number; size: number; accountCode?: string | null }) {
+    let params = new HttpParams().set('status', query.status).set('page', query.page).set('size', query.size);
+    if (query.accountCode) params = params.set('account_code', query.accountCode);
+    return this.data(this._http.get<ApiEnvelope<Paginated<SigadCodeRow>>>(`${this.prefix(companyId)}/session/${sessionId}/codes`, { params }));
+  }
+
+  /** Recuerda el código de análisis de la cuenta para la ficha: sus líneas (y los libros siguientes) se resuelven por código. */
+  rememberCode(companyId: number, sessionId: number, accountCode: string, analysisCode: string, auxiliaryId: number) {
+    return this.data(this._http.post<ApiEnvelope<RememberCodeResult>>(`${this.prefix(companyId)}/session/${sessionId}/codes/remember`,
+      { account_code: accountCode, analysis_code: analysisCode, auxiliary_id: auxiliaryId }));
+  }
+
+  /** Deshace un código recordado en esta sesión (los comprobantes ya importados no cambian). */
+  forgetCode(companyId: number, sessionId: number, accountCode: string, analysisCode: string) {
+    return this.data(this._http.post<ApiEnvelope<RememberCodeResult>>(`${this.prefix(companyId)}/session/${sessionId}/codes/forget`,
+      { account_code: accountCode, analysis_code: analysisCode }));
   }
 
   costCenters(companyId: number) { return this.data(this._http.get<ApiEnvelope<CostCenterOption[]>>(`${this.prefix(companyId)}/cost-centers`)); }

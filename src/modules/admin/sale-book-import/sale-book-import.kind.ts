@@ -1,3 +1,4 @@
+import { SIGAD_CODES_ACTION } from '../transfer-book-import/sigad-codes-panel/sigad-codes-action';
 import { ImportItem, ImportKind } from '@core/imports/import-kind';
 import { SALE_BOOK_ISSUE_LABELS } from '@core/imports/sigad-libro-ventas-v1';
 import { SaleBookItem } from '@core/models/sale-book-import.model';
@@ -102,5 +103,5 @@ export const SALE_BOOK_KIND: ImportKind = {
         },
       });
     },
-  }],
+  }, SIGAD_CODES_ACTION],
 };

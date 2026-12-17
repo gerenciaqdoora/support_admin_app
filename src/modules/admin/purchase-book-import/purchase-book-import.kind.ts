@@ -1,3 +1,4 @@
+import { SIGAD_CODES_ACTION } from '../transfer-book-import/sigad-codes-panel/sigad-codes-action';
 import { ImportItem, ImportKind } from '@core/imports/import-kind';
 import { PURCHASE_BOOK_ISSUE_LABELS } from '@core/imports/sigad-libro-compras-v1';
 import { EmissionSource, PurchaseBookItem, PurchaseBookItemEdit } from '@core/models/purchase-book-import.model';
@@ -130,5 +131,5 @@ export const PURCHASE_BOOK_KIND: ImportKind = {
         },
       });
     },
-  }],
+  }, SIGAD_CODES_ACTION],
 };

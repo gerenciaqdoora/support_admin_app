@@ -1,3 +1,4 @@
+import { ALTERNATE_ISSUE_LABELS } from './alternate-codes';
 import { normalizeHeader } from './sigad-clientes-v1';
 
 /** Formato del archivo de SIGAD por cuenta mayor. Espejo de qdoora-api/app/Support/Imports/AccountAuxiliariesV1.php. */
@@ -18,6 +19,7 @@ export const ACCOUNT_AUXILIARY_ISSUE_LABELS: Record<string, string> = {
   AUXILIARY_NOT_FOUND: 'Auxiliar no encontrado', NAME_MATCH_NOT_ENABLED: 'Cruce por nombre sin habilitar',
   AUXILIARY_TO_CREATE: 'Por crear: confirme', NAME_DIFFERS: 'Nombre distinto', BROKEN_CHARACTERS: 'Caracteres corregidos',
   CONCEPT_EXISTS: 'Ya existe: confirme', HOMONYM_CREATED: 'Homónimo: confirme',
+  ...ALTERNATE_ISSUE_LABELS,
 };
 
 export { normalizeHeader };

@@ -1,3 +1,4 @@
+import { ALTERNATE_ISSUE_LABELS } from './alternate-codes';
 import { normalizeHeader } from './sigad-clientes-v1';
 
 export interface ListFormat {
@@ -29,6 +30,7 @@ export const SUPPLIER_ISSUE_LABELS: Record<string, string> = {
   CODE_REQUIRED: 'Falta código', CODE_TOO_LONG: 'Código muy largo', NAME_REQUIRED: 'Falta nombre', NAME_TOO_LONG: 'Nombre muy largo',
   RUT_REQUIRED: 'Falta RUT', RUT_INVALID: 'RUT inválido', CODE_IN_USE: 'Código de otro auxiliar', AUX_HAS_OTHER_CODE: 'Auxiliar con otro código',
   CODE_DUPLICATED: 'Código repetido', RUT_DUPLICATED: 'RUT repetido', NAME_DIFFERS: 'Nombre distinto', BROKEN_CHARACTERS: 'Caracteres corregidos',
+  ...ALTERNATE_ISSUE_LABELS,
 };
 
 export { normalizeHeader };

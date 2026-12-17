@@ -2,7 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Observable, map, of, switchMap } from 'rxjs';
+import { rememberableOf } from '@core/imports/alternate-codes';
 import { TRANSFER_BOOK_ISSUE_LABELS } from '@core/imports/sigad-libro-v1';
+import { RememberablePair } from '@core/models/import-alternate.model';
 import {
   AuxiliaryOption, CostCenterOption, TransferBookIssue, TransferBookItem, TransferBookItemEdit, TransferBookLine, TransferBookLineChoice,
 } from '@core/models/transfer-book-import.model';
@@ -214,6 +216,9 @@ const CONFIRM_ONLY_CODES = ['AUXILIARY_BY_RUT', 'AUXILIARY_BY_NAME', 'COST_CENTE
                         @if (!readOnly()) { @switch (true) {
                           @case (confirmOnly(li.issue.code)) {
                             <button type="button" (click)="verify(li.issue.code)" [disabled]="busy()" [class]="action">Confirmar</button>
+                            @if (li.issue.rememberable && li.issue.auxiliary_id) {
+                              <button type="button" (click)="verifyAndRemember(li.issue)" [disabled]="busy()" [class]="actionSecondary + ' ml-2'">Verificar y recordar el código</button>
+                            }
                           }
                           @case (li.issue.code === 'ACCOUNT_WITHOUT_AUXILIARY') {
                             <div class="mt-2 flex flex-wrap gap-2">
@@ -247,6 +252,12 @@ const CONFIRM_ONLY_CODES = ['AUXILIARY_BY_RUT', 'AUXILIARY_BY_NAME', 'COST_CENTE
                             <label class="block text-[11px] font-bold text-slate-700" [for]="'aux-search-' + line.index">Buscar auxiliar</label>
                             <input [id]="'aux-search-' + line.index" type="text" autocomplete="off" (input)="searchAuxiliaries(line, $any($event.target).value)"
                               class="h-9 w-full rounded-lg border border-gray-300 px-3 text-xs" placeholder="Nombre del auxiliar" />
+                            @if (rememberPair(line); as pair) {
+                              <label class="flex items-start gap-2 text-[11px] text-slate-700">
+                                <input type="checkbox" class="mt-0.5" [checked]="remember()" (change)="remember.set($any($event.target).checked)" />
+                                <span>Recordar el código {{ pair.analysis_code }} de la cuenta {{ line.account_display }} para la ficha elegida (resuelve todas sus líneas y los libros siguientes)</span>
+                              </label>
+                            }
                             @if (options().length === 0) { <p class="text-[11px] text-slate-500">No hay fichas del tipo que exige la cuenta con ese nombre.</p> }
                             <ul class="max-h-48 overflow-auto divide-y divide-slate-100">
                               @for (o of options(); track o.id) {
@@ -297,6 +308,8 @@ export class TransferBookItemPanelComponent {
   readonly item = signal<TransferBookItem>(this.data.item);
   readonly busy = signal(false);
   readonly pickerLine = signal<number | null>(null);
+  /** Casilla «Recordar el código»: marcada por defecto, porque es el caso común al resolver un código desconocido. */
+  readonly remember = signal(true);
   readonly options = signal<AuxiliaryOption[]>([]);
   readonly costCenters = signal<CostCenterOption[]>([]);
   readonly paymentOptions = signal<PaymentDocumentOption[]>([]);
@@ -351,6 +364,32 @@ export class TransferBookItemPanelComponent {
     ];
   }
 
+  /** Par (cuenta, código de análisis) que la línea permite recordar, tomado de sus observaciones abiertas. */
+  rememberPair(line: TransferBookLine): RememberablePair | null {
+    return this.lineIssues(line).map((li) => rememberableOf(li.issue)).find((p) => !!p) ?? null;
+  }
+
+  /** Confirma la advertencia «por RUT / por nombre» y recuerda el código para la ficha hallada: las demás líneas con ese código se resuelven solas. */
+  verifyAndRemember(issue: TransferBookIssue): void {
+    const pair = rememberableOf(issue);
+    if (!pair || !issue.auxiliary_id) return;
+    this.rememberAndReload(this._api.rememberCode(this.data.companyId, this.data.sessionId, pair.account_code, pair.analysis_code, issue.auxiliary_id));
+  }
+
+  private rememberAndReload(call: Observable<{ lines_resolved: number } | null>): void {
+    this.busy.set(true);
+    call.subscribe({
+      next: (r) => {
+        this.busy.set(false);
+        if (!r) return;
+        this._notification.success(`Código recordado: ${r.lines_resolved} líneas resueltas.`);
+        this.pickerLine.set(null);
+        this.reload();
+      },
+      error: (err) => { this.busy.set(false); this._notification.error(err?.error?.message ?? 'No se pudo recordar el código.'); },
+    });
+  }
+
   verify(code: string): void {
     this.run(this._api.verifyItem(this.data.companyId, this.item().id, [code]), 'Confirmado.');
   }
@@ -377,6 +416,18 @@ export class TransferBookItemPanelComponent {
   }
 
   useOption(line: TransferBookLine, option: AuxiliaryOption): void {
+    const pair = this.rememberPair(line);
+    if (pair && this.remember()) {
+      const remember$ = this._api.rememberCode(this.data.companyId, this.data.sessionId, pair.account_code, pair.analysis_code, option.id);
+      this.rememberAndReload(option.associated ? remember$ : this.confirmAccountChange(line.account_code, {
+        title: '¿Asociar el auxiliar a la cuenta y recordar el código?',
+        message: (movements) => `«${option.name}» quedará asociado a la cuenta ${line.account_display} y el código ${pair.analysis_code} se resolverá como suyo en este y en los próximos libros.${this.movementsNote(movements)}`,
+        confirmText: 'Asociar y recordar',
+      }).pipe(switchMap((ok) => ok
+        ? this._api.associate(this.data.companyId, this.data.sessionId, line.account_code, option.id).pipe(switchMap(() => remember$))
+        : of(null))));
+      return;
+    }
     if (option.associated) {
       this.choose({ index: line.index, chosen_auxiliary_id: option.id }, 'Auxiliar elegido.');
       this.pickerLine.set(null);

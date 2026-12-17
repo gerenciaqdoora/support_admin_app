@@ -55,6 +55,8 @@ export interface ImportKind {
   bulkVerifyCodes?: string[];
   /** Rótulo del botón por código cuando «verificar» no es la palabra justa (p. ej. «Ya existe: confirme» → «Confirmar todas»). Por defecto: «Verificar todas las filas de este filtro». */
   bulkVerifyLabels?: Partial<Record<string, string>>;
+  /** Errores de repetido (RUT_DUPLICATED, DOCUMENT_DUPLICATED) que la pantalla deja resolver en bloque como códigos alternativos de la misma ficha. */
+  groupDuplicateCodes?: string[];
   /** Si es true, la pantalla de carga lista las cuentas ya importadas (y avisa si el archivo elegido ya se importó). */
   showImportedAccounts?: boolean;
   /** Si existe, la cabecera muestra la cuenta maestra con esta etiqueta y el aviso de diferencia con el archivo (proveedores). */

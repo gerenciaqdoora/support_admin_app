@@ -52,6 +52,12 @@ const STATUSES: ImportItemStatus[] = ['ready', 'pending', 'edited', 'skipped', '
             {{ bulkVerifyLabel() }} ({{ pagination()?.length ?? 0 }})
           </button>
         }
+        @if (canGroupDuplicates()) {
+          <button type="button" (click)="groupDuplicates()"
+            class="px-4 py-2.5 min-h-[44px] rounded-2xl bg-slate-800 hover:bg-slate-700 text-white text-[10px] font-black uppercase tracking-widest transition-all active:scale-95 cursor-pointer">
+            Agrupar repetidos como misma ficha ({{ pagination()?.length ?? 0 }})
+          </button>
+        }
         @if (canSkipFiltered()) {
           <button type="button" (click)="skipFiltered()"
             class="px-4 py-2.5 min-h-[44px] rounded-2xl bg-slate-700 hover:bg-slate-600 text-white text-[10px] font-black uppercase tracking-widest transition-all active:scale-95 cursor-pointer">
@@ -246,6 +252,34 @@ export class ImportWorkComponent {
     const issue = this.issue();
 
     return !!issue && (this.kind.bulkVerifyCodes ?? []).includes(issue);
+  }
+
+  /** El filtro vigente es un repetido por RUT o documento que esta importación deja agrupar en bloque como códigos alternativos. */
+  canGroupDuplicates(): boolean {
+    const issue = this.issue();
+
+    return !this.readOnly() && !!issue && (this.kind.groupDuplicateCodes ?? []).includes(issue) && this.rows().length > 0;
+  }
+
+  groupDuplicates(): void {
+    const code = this.issue() ?? '';
+    this._confirm.confirm({
+      title: '¿Agrupar los repetidos como la misma ficha?',
+      message: `En cada grupo de filas con el mismo ${code === 'RUT_DUPLICATED' ? 'RUT' : 'documento'}, la primera queda como principal y las demás agregan su código SIGAD como alternativo de esa ficha (no crean fichas nuevas). Revise algunos grupos antes de confirmar.`,
+      confirmText: 'Agrupar',
+      tone: 'primary',
+    }).subscribe((ok) => {
+      if (!ok) return;
+      this._api.groupDuplicates(this.companyId(), this.session().id, code).subscribe({
+        next: (r) => {
+          this._notification.success(`${r.grouped} filas agrupadas en ${r.groups} fichas.`
+            + (r.skipped_groups ? ` ${r.skipped_groups} grupos quedaron fuera porque su primera fila tiene otros problemas.` : ''));
+          this.setIssue('');
+          this.changed.emit();
+        },
+        error: (err) => this._notification.error(err?.error?.message ?? 'No se pudieron agrupar los repetidos.'),
+      });
+    });
   }
 
   private confirmBulk(all: ImportItem[]): void {

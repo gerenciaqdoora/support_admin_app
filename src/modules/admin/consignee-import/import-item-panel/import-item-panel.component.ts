@@ -10,8 +10,10 @@ import { ConsigneeImportService } from '@core/services/consignee-import.service'
 import { NotificationService } from '@core/services/notification.service';
 import { ConsigneeImportItem, LegalRepresentativeRow, NormalizedConsignee } from '@core/models/consignee-import.model';
 import { SelectScrollAndFilterComponent } from '@shared/select-with-filter/select-with-filter.component';
+import { ImportResolution } from '@core/models/import-alternate.model';
 import { DialogHeaderComponent } from '../../puc-manager/dialogs/shared/header/header.component';
 import { DialogFooterComponent } from '../../puc-manager/dialogs/shared/footer/footer.component';
+import { AlternateCodeSectionComponent } from '../../import-alternates/alternate-code-section.component';
 
 interface MunicipalityOption { id: number; code: string; name: string; filter_name: string; }
 
@@ -26,7 +28,7 @@ export interface ImportItemDialogData {
 @Component({
   selector: 'app-import-item-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, MatTooltipModule, SelectScrollAndFilterComponent, DialogHeaderComponent, DialogFooterComponent],
+  imports: [ReactiveFormsModule, MatTooltipModule, SelectScrollAndFilterComponent, DialogHeaderComponent, DialogFooterComponent, AlternateCodeSectionComponent],
   template: `
     <div class="standard-dialog-container relative">
       <app-dialog-header [title]="'Fila ' + item().row_number + ' · ' + statusText()" [showCloseButton]="true" (closeDialog)="dialogRef.close()"></app-dialog-header>
@@ -92,9 +94,16 @@ export interface ImportItemDialogData {
         </section>
       }
 
+      <app-alternate-code-section [companyId]="companyId()" [item]="item()" [api]="_api" [allowFree]="false" [disabled]="item().status === 'imported'"
+        (resolve)="saveResolution($event)" />
+
       @if (item().branch; as b) {
         <div class="text-xs bg-slate-50 rounded-lg p-2 space-y-1">
           <p class="font-bold">Sucursales del mismo RUT ({{ b.size }})</p>
+          <label class="flex items-center gap-2 text-slate-700">
+            <input type="checkbox" [checked]="keepCodes()" (change)="keepCodes.set($any($event.target).checked)" />
+            Conservar los códigos de las otras sucursales como alternativos de la elegida
+          </label>
           @for (s of siblings(); track s.id) {
             <div class="flex justify-between">
               <span>Fila {{ s.row_number }}: {{ s.normalized.address }} ({{ s.original['H'] }})</span>
@@ -227,7 +236,7 @@ export class ImportItemPanelComponent implements OnInit {
   readonly sessionId = signal(this.data.sessionId);
   readonly item = signal<ConsigneeImportItem>(this.data.item);
 
-  private _api = inject(ConsigneeImportService);
+  protected readonly _api = inject(ConsigneeImportService);
   private _notification = inject(NotificationService);
   private _fb = inject(FormBuilder);
   private _destroyRef = inject(DestroyRef);
@@ -238,6 +247,8 @@ export class ImportItemPanelComponent implements OnInit {
   readonly municipalities = signal<MunicipalityOption[]>([]);
   readonly siblings = signal<ConsigneeImportItem[]>([]);
   readonly busy = signal(false);
+  /** Al elegir sucursal: las otras conservan su código SIGAD como alternativo de la elegida (en vez de descartarse). */
+  readonly keepCodes = signal(false);
   form: FormGroup = this._fb.group({});
 
   statusText(): string { return statusLabel(this.item().status); }
@@ -301,8 +312,18 @@ export class ImportItemPanelComponent implements OnInit {
       legal_representatives: raw.legal_representatives.map((r: LegalRepresentativeRow) => ({
         ...r, name: (r.name ?? '').trim().toUpperCase(), rut: (r.rut ?? '').trim().toUpperCase(), email: r.email?.trim().toLowerCase() || null,
       })),
+      // «Misma ficha» (sucursal que conserva su código): se reenvía en cada guardado; el servidor la descarta solo si la fila cambió.
+      ...(this.item().normalized.resolution ? { resolution: this.item().normalized.resolution } : {}),
     };
     this.run(this._api.updateItem(this.companyId(), this.item().id, normalized), 'Fila guardada.');
+  }
+
+  /** Quita «misma ficha»: la sucursal vuelve a evaluarse como fila propia (la reasigna el servidor al guardar sin resolución). */
+  saveResolution(resolution: ImportResolution | null): void {
+    const normalized: NormalizedConsignee = { ...this.item().normalized, resolution: resolution ?? undefined };
+    if (!resolution) delete normalized.resolution;
+    this.run(this._api.updateItem(this.companyId(), this.item().id, normalized),
+      resolution ? 'Marcada como código alternativo.' : 'Se quitó el código alternativo.', false);
   }
 
   verify(code: string): void { this.run(this._api.verifyItem(this.companyId(), this.item().id, [code]), 'Advertencia verificada.', false); }
@@ -310,7 +331,7 @@ export class ImportItemPanelComponent implements OnInit {
   restore(): void { this.run(this._api.restoreItem(this.companyId(), this.item().id), 'Fila restaurada.'); }
 
   chooseBranch(itemId: number): void {
-    this._api.chooseBranch(this.companyId(), itemId).subscribe({
+    this._api.chooseBranch(this.companyId(), itemId, this.keepCodes()).subscribe({
       next: () => { this._notification.success('Sucursal elegida.'); this.loadSiblings(); this.data.onChanged(); },
       error: (err) => this._notification.error(err?.error?.message ?? 'No se pudo elegir la sucursal.'),
     });
