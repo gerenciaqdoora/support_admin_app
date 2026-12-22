@@ -1,6 +1,38 @@
-import { STALL_MS, cancelDiscardMessage, chunkRows, formatElapsed, closeDiscardMessage, finalizeRemainingText, isStalled, pendingRowsCount, retryFailedMessage, reviewAlertText, runProgress, skipConfirmMessage, statusLabel, totalOpen } from './consignee-import.utils';
+import { STALL_MS, apiErrorMessage, cancelDiscardMessage, detectedText, itemProblems, chunkRows, formatElapsed, closeDiscardMessage, finalizeRemainingText, isStalled, pendingRowsCount, retryFailedMessage, reviewAlertText, runProgress, skipConfirmMessage, statusLabel, totalOpen } from './consignee-import.utils';
 
 describe('consignee-import.utils', () => {
+  it('una fila tocada por una persona y aún bloqueada está «En revisión», no «Editada»', () => {
+    expect(statusLabel('edited')).toBe('En revisión');
+  });
+
+  it('separa errores (bloquean) de advertencias sin verificar; las verificadas no se muestran', () => {
+    const labels = { ITEMS_MISSING: 'Sin ítems', CLARIFICATION: 'Con aclaración: confirmar', STORAGE_WITHOUT_CODE: 'Almacenista sin código: confirmar' };
+    const item = {
+      errors: [{ code: 'ITEMS_MISSING' }],
+      warnings: [{ code: 'CLARIFICATION', verified: false }, { code: 'STORAGE_WITHOUT_CODE', verified: true }],
+      failure_message: null,
+    };
+    expect(itemProblems(item, labels)).toEqual([
+      { label: 'Sin ítems', level: 'error' },
+      { label: 'Con aclaración: confirmar', level: 'warning' },
+    ]);
+    expect(itemProblems({ errors: [], warnings: [], failure_message: 'Error inesperado al importar la DIN.' }, labels))
+      .toEqual([{ label: 'Error inesperado al importar la DIN.', level: 'error' }]);
+  });
+
+  it('el aviso de un error de validación de la API trae el detalle', () => {
+    const err = { error: { message: 'Error de validación', errors: { rows: ['El campo rows no debe tener más de 100 elementos.'], file: ['El archivo es obligatorio.', 'El archivo es obligatorio.'] } } };
+    expect(apiErrorMessage(err, 'No se pudo')).toBe('Error de validación: El campo rows no debe tener más de 100 elementos. El archivo es obligatorio.');
+    expect(apiErrorMessage({ error: { message: 'El mes ya tiene una sesión.' } }, 'No se pudo')).toBe('El mes ya tiene una sesión.');
+    expect(apiErrorMessage(null, 'No se pudo crear la sesión.')).toBe('No se pudo crear la sesión.');
+  });
+
+  it('el conteo de lo detectado concuerda en género con el documento', () => {
+    expect(detectedText(280, { periodStep: true, memberLabelPlural: 'DIN', memberFeminine: true })).toBe('280 DIN detectadas');
+    expect(detectedText(12, { periodStep: true })).toBe('12 comprobantes detectados');
+    expect(detectedText(5, {})).toBe('5 filas detectadas');
+  });
+
   it('divide las filas en lotes de 500', () => {
     const rows = Array.from({ length: 1201 }, (_, i) => ({ row_number: i + 4, columns: {} }));
     expect(chunkRows(rows, 500).map((c) => c.length)).toEqual([500, 500, 201]);

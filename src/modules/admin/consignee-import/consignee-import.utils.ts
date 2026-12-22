@@ -10,11 +10,40 @@ export function chunkRows<T>(rows: T[], size = BATCH_SIZE): T[][] {
 }
 
 const LABELS: Record<ImportItemStatus, string> = {
-  pending: 'Con problemas', edited: 'Editada', ready: 'Lista', skipped: 'Omitida', imported: 'Importada', failed: 'Fallida',
+  pending: 'Con problemas', edited: 'En revisión', ready: 'Lista', skipped: 'Omitida', imported: 'Importada', failed: 'Fallida',
 };
 
 export function statusLabel(status: ImportItemStatus): string {
   return LABELS[status];
+}
+
+/** Un problema de la fila: los errores bloquean; las advertencias sin verificar se confirman. */
+export interface ItemProblem { label: string; level: 'error' | 'warning'; }
+
+/** Errores primero y luego advertencias sin verificar; sin ninguno, el motivo del fallo al ejecutar. */
+export function itemProblems(
+  item: { errors: { code: string }[]; warnings: { code: string; verified?: boolean }[]; failure_message?: string | null },
+  labels: Record<string, string>,
+): ItemProblem[] {
+  const problems: ItemProblem[] = [
+    ...item.errors.map((e) => ({ label: labels[e.code] ?? e.code, level: 'error' as const })),
+    ...item.warnings.filter((w) => !w.verified).map((w) => ({ label: labels[w.code] ?? w.code, level: 'warning' as const })),
+  ];
+  return problems.length || !item.failure_message ? problems : [{ label: item.failure_message, level: 'error' }];
+}
+
+/** Mensaje de un error de la API; si es de validación (422), agrega el detalle de cada campo sin repetir. */
+export function apiErrorMessage(err: unknown, fallback: string): string {
+  const body = (err as { error?: { message?: string; errors?: Record<string, string[] | string> } } | null)?.error;
+  const message = body?.message ?? fallback;
+  const details = [...new Set(Object.values(body?.errors ?? {}).flat().filter((m): m is string => !!m))];
+  return details.length ? `${message}: ${details.join(' ')}` : message;
+}
+
+/** «280 DIN detectadas», «12 comprobantes detectados» o «5 filas detectadas». */
+export function detectedText(count: number, kind: { periodStep?: boolean; memberLabelPlural?: string; memberFeminine?: boolean }): string {
+  if (!kind.periodStep) return `${count} filas detectadas`;
+  return `${count} ${kind.memberLabelPlural ?? 'comprobantes'} ${kind.memberFeminine ? 'detectadas' : 'detectados'}`;
 }
 
 export function totalOpen(counts: Partial<Record<ImportItemStatus, number>>): number {

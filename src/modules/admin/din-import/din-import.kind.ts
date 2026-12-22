@@ -22,6 +22,7 @@ export const DIN_IMPORT_KIND: ImportKind = {
   executeWarning: 'Graba las DIN confirmadas como aceptadas y de solo lectura, con los montos de SIGAD. Crea en los catálogos de la empresa los consignatarios, consignantes y transportistas que falten',
   searchLabel: 'Buscar por número de DIN, despacho SIGAD o consignatario',
   memberLabelPlural: 'DIN',
+  memberFeminine: true,
   periodStep: true,
   batchSize: 50,
   companionFile: { title: 'Archivo de ítems (obligatorio)', accept: '.xls,.xlsx', hint: '«Declaraciones Datos Items DI» del mismo mes de aceptación.' },

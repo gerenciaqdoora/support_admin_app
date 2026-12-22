@@ -8,6 +8,7 @@ import { NotificationService } from '@core/services/notification.service';
 import { statusLabel } from '../../consignee-import/consignee-import.utils';
 import { DialogHeaderComponent } from '../../puc-manager/dialogs/shared/header/header.component';
 import { DialogFooterComponent } from '../../puc-manager/dialogs/shared/footer/footer.component';
+import { apiErrorMessage } from '../../consignee-import/consignee-import.utils';
 
 export interface DinItemDialogData {
   companyId: number;
@@ -240,7 +241,7 @@ export class DinItemPanelComponent implements OnInit {
     this.loading.set(true);
     this.data.api.catalogPreview(this.data.companyId, this.data.sessionId).subscribe({
       next: (rows) => { this.catalog.set(rows); this.loading.set(false); },
-      error: (err) => { this.catalogError.set(err?.error?.message ?? 'No se pudo cargar el resumen de catálogos.'); this.loading.set(false); },
+      error: (err) => { this.catalogError.set(apiErrorMessage(err, 'No se pudo cargar el resumen de catálogos.')); this.loading.set(false); },
     });
   }
 
@@ -276,7 +277,7 @@ export class DinItemPanelComponent implements OnInit {
         this.data.onChanged();
         if (closeOnSuccess) { this.dialogRef.close(); } else { this.item.set(updated); }
       },
-      error: (err) => { this.busy.set(false); this._notification.error(err?.error?.message ?? 'No se pudo actualizar la DIN.'); },
+      error: (err) => { this.busy.set(false); this._notification.error(apiErrorMessage(err, 'No se pudo actualizar la DIN.')); },
     });
   }
 }
