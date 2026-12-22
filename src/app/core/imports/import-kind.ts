@@ -78,6 +78,8 @@ export interface ImportKind {
   periodAnyMonth?: boolean;
   /** Archivo complementario opcional que se lee solo en el navegador (libro de compras: el libro oficial de SIGAD para la fecha de emisión). */
   companionFile?: { title: string; accept: string; hint: string };
+  /** Filas por lote al cargar la sesión (por defecto 500). Debe caber en el `max` de `rows` del FormRequest (DIN: cada fila trae sus ítems, la API acepta 100). */
+  batchSize?: number;
   /** Acciones propias en la cabecera de la etapa de trabajo (p. ej. «Cuentas del libro»). */
   headerActions?: { label: string; open: (ctx: Omit<ImportItemDialogContext, 'item'>) => MatDialogRef<unknown> }[];
   /** Texto propio de la confirmación por código, cuando la advertencia no es una sugerencia original → sugerida (auxiliares por cuenta, desembolsos). */

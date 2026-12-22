@@ -198,4 +198,9 @@ describe('paso repetible del libro de traspasos', () => {
     expect(openPeriodSession({ code: 'transfer_book', periods: [{ period: '2025-01', session_id: 7, status: 'paused', open: false, imported: 5, pending_rows: 0, last_at: null }] })).toBeNull();
     expect(openPeriodSession({ code: 'account_auxiliaries', periods: [] })).toBeNull();
   });
+
+  it('el paso dins abre su pantalla y es mensual', () => {
+    expect(stepLink('dins', 7)).toEqual(['/admin/din-import', 7]);
+    expect(openLabel('completed', true, false, 'dins')).toBe('Importar otro mes');
+  });
 });
