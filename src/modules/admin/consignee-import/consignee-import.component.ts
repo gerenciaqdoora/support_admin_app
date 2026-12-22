@@ -385,7 +385,10 @@ export class ConsigneeImportComponent implements OnDestroy {
   private async applyCompanion(): Promise<void> {
     const base = this.baseParsed;
     if (!base) return;
-    this.parsed.set(this.kind.companionFile && this._parser.withCompanion ? await this._parser.withCompanion(base, this.companion) : base);
+    const read = this.kind.companionFile && this._parser.withCompanion ? await this._parser.withCompanion(base, this.companion) : base;
+    // Los errores de la lectura combinada (p. ej. falta el archivo complementario obligatorio) bloquean la sesión.
+    this.formatErrors.set(read.errors);
+    this.parsed.set(read.errors.length ? null : read);
   }
 
   downloadExample(): void {
@@ -408,7 +411,7 @@ export class ConsigneeImportComponent implements OnDestroy {
     this.confirmReplace.set(false);
     this._api.createSession(this.companyId, this.file, parsed, replace).pipe(
       switchMap((session) => {
-        return from(chunkRows(parsed.rows)).pipe(
+        return from(chunkRows(parsed.rows, this.kind.batchSize)).pipe(
           concatMap((chunk) => this._api.addItems(this.companyId, session.id, chunk).pipe(
             tap(() => this.sent.update((n) => n + chunk.length)),
           )),

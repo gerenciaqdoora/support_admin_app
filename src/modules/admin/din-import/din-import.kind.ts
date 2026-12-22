@@ -23,11 +23,29 @@ export const DIN_IMPORT_KIND: ImportKind = {
   searchLabel: 'Buscar por número de DIN, despacho SIGAD o consignatario',
   memberLabelPlural: 'DIN',
   periodStep: true,
+  batchSize: 50,
   companionFile: { title: 'Archivo de ítems (obligatorio)', accept: '.xls,.xlsx', hint: '«Declaraciones Datos Items DI» del mismo mes de aceptación.' },
   api: DinImportService,
   parser: DinParserService,
   issueLabels: DIN_ISSUE_LABELS,
-  bulkVerifyCodes: ['STORAGE_WITHOUT_CODE', 'CLARIFICATION'],
+  bulkVerifyCodes: ['STORAGE_WITHOUT_CODE', 'CLARIFICATION', 'CONSIGNEE_WITHOUT_ADDRESS'],
+  bulkVerifyConfirm: {
+    CONSIGNEE_WITHOUT_ADDRESS: (items) => ({
+      title: '¿Crear los consignatarios sin dirección?',
+      message: `${items.length} DIN tienen un consignatario que no existe en la empresa y el archivo no trae su dirección. Lo correcto es importarlos antes en el paso Consignatarios. Si confirma, se crearán sin dirección ni auxiliar contable y habrá que completarlos en el maestro antes de centralizar.`,
+      confirmText: 'Crear sin dirección',
+    }),
+    STORAGE_WITHOUT_CODE: (items) => ({
+      title: '¿Aceptar los almacenistas sin código?',
+      message: `${items.length} DIN tienen un almacenista que no está en el catálogo: se grabará solo su nombre.`,
+      confirmText: 'Aceptar',
+    }),
+    CLARIFICATION: (items) => ({
+      title: '¿Confirmar las DIN con aclaración?',
+      message: `${items.length} DIN tienen aclaración: se grabarán con los valores del archivo como vigentes.`,
+      confirmText: 'Confirmar',
+    }),
+  },
   columns: [
     { header: 'DIN', widthClass: 'w-36', value: (i) => `${din(i).normalized.header.dispatch_number ?? ''}-${din(i).normalized.header.check_digit ?? ''}` },
     { header: 'Despacho SIGAD', widthClass: 'w-28', value: (i) => din(i).normalized.source.despacho },

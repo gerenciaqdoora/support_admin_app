@@ -4,6 +4,8 @@ Todos los cambios notables de este proyecto serán documentados en este archivo.
 
 ---
 
+- [2026-12-22] fix(importaciones): ajustes del paso 14 de DIN probados con SIGAD enero 2025
+
 - [2026-12-22] test: corrige mock de resoluciones SII y elimina prueba de ejemplo de Angular
 
 - [2026-12-22] feat(importaciones): paso 14 del asistente para importar DIN desde SIGAD

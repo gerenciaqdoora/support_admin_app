@@ -13,13 +13,17 @@ const itemsMatrix = (rows: Record<string, unknown>[]) => {
 describe('DinParserService', () => {
   const parser = new DinParserService();
 
-  it('une datos generales e ítems por despacho y exige el archivo de ítems', () => {
+  it('une datos generales e ítems por despacho y exige el archivo de ítems', async () => {
     const general = parser.fromGeneral(generalMatrix([
       { despacho: 70001, nro_aceptacion: '4240000001-6', fecha_aceptacion: '2025-01-15', valor_fob: 1000 },
       { despacho: 70002, nro_aceptacion: '4240000002-4', fecha_aceptacion: '2025-01-20' },
     ]));
-    expect(general.errors).toContain('Cargue el archivo de ítems (Declaraciones Datos Items DI).');
+    // El archivo general por sí solo es válido: la falta de ítems la informa la lectura combinada,
+    // así la pantalla conserva la lectura y la completa al llegar el segundo archivo.
+    expect(general.errors).toEqual([]);
     expect(general.signature).toBe('');
+    const withoutItems = await parser.withCompanion(general, null);
+    expect(withoutItems.errors).toEqual(['Cargue el archivo de ítems (Declaraciones Datos Items DI).']);
 
     const joined = parser.joinItems(general, itemsMatrix([{ despacho: 70001, nro_item: 1, partida: '73181500' }, { despacho: 70009, nro_item: 1 }]));
     expect(joined.rows.length).toBe(2);

@@ -44,7 +44,7 @@ export const SIGAD_DIN_V1 = {
 export const DIN_ISSUE_LABELS: Record<string, string> = {
   NUMBER_INVALID: 'Número de aceptación inválido', AGENT_MISMATCH: 'Otro agente', DIN_DUPLICATE: 'Ya existe en la empresa',
   OUT_OF_PERIOD: 'Fuera del mes', OPERATION_NOT_SUPPORTED: 'Operación no soportada', ITEMS_MISSING: 'Sin ítems',
-  CATALOG_UNKNOWN: 'Código fuera del Anexo 51', TOTALS_MISMATCH: 'Totales no cuadran', CONSIGNEE_WITHOUT_ADDRESS: 'Consignatario nuevo sin dirección',
+  CATALOG_UNKNOWN: 'Código fuera del Anexo 51', TOTALS_MISMATCH: 'Totales no cuadran', CONSIGNEE_WITHOUT_ADDRESS: 'Consignatario nuevo sin dirección: confirmar',
   CLARIFICATION: 'Con aclaración: confirmar', STORAGE_WITHOUT_CODE: 'Almacenista sin código: confirmar',
   CATALOG_WILL_CREATE: 'Crea catálogo', LEGAL_REP_WITHOUT_RUT: 'Representante sin RUT',
 };

@@ -6,6 +6,7 @@ import { SIGAD_DIN_V1 } from '../imports/sigad-din-v1';
 import { ParsedCell, ParsedSigadFile, ParsedSigadRow } from '../models/consignee-import.model';
 
 const MAX_BYTES = 10 * 1024 * 1024;
+const ITEMS_REQUIRED = 'Cargue el archivo de ítems (Declaraciones Datos Items DI).';
 type Cells = Record<string, string | null>;
 /** Fila de la DIN: la cabecera es un objeto (no una lista), por eso el cast a las columnas genéricas. */
 const dinColumns = (header: Cells, items: Cells[]) => ({ header, items }) as unknown as Record<string, ParsedCell>;
@@ -25,7 +26,7 @@ export class DinParserService implements ImportFileParser {
   }
 
   async withCompanion(parsed: ParsedSigadFile, companion: File | null): Promise<ParsedSigadFile> {
-    if (!companion) return parsed;
+    if (!companion) return { ...parsed, errors: [...parsed.errors, ITEMS_REQUIRED], signature: '' };
     const matrix = await this.read(companion);
     return typeof matrix === 'string' ? { ...parsed, errors: [...parsed.errors, matrix], signature: '' } : this.joinItems(parsed, matrix);
   }
@@ -42,14 +43,13 @@ export class DinParserService implements ImportFileParser {
     }
     const periods = [...new Set(rows.map((row) => String((row.columns['header'] as unknown as Cells)['fecha_aceptacion'] ?? '').slice(0, 7)).filter((p) => /^\d{4}-\d{2}$/.test(p)))].sort();
 
-    return { signature: '', headers, rows, errors: ['Cargue el archivo de ítems (Declaraciones Datos Items DI).'], inactive: 0, periods };
+    return { signature: '', headers, rows, errors: [], inactive: 0, periods };
   }
 
   joinItems(general: ParsedSigadFile, matrix: unknown[][]): ParsedSigadFile {
     const { headers, position, missing } = this.locate(matrix, SIGAD_DIN_V1.items, SIGAD_DIN_V1.requiredItems, 'ítems');
     this.itemHeaders = headers;
-    const base = general.errors.filter((e) => !e.startsWith('Cargue el archivo de ítems'));
-    if (missing.length) return { ...general, errors: [...base, ...missing], signature: '' };
+    if (missing.length) return { ...general, errors: [...general.errors, ...missing], signature: '' };
 
     const byDispatch = new Map<string, Cells[]>();
     for (let r = 1; r < matrix.length; r++) {
@@ -72,7 +72,7 @@ export class DinParserService implements ImportFileParser {
     ];
 
     return {
-      ...general, rows, errors: base, signature: base.length ? '' : SIGAD_DIN_V1.code,
+      ...general, rows, errors: general.errors, signature: general.errors.length ? '' : SIGAD_DIN_V1.code,
       companionNote: notes.length ? `Atención: ${notes.join(' y ')}. Pida a SIGAD ambos archivos con el mismo criterio (fecha de aceptación).` : undefined,
     };
   }
