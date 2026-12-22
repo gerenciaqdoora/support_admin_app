@@ -4,6 +4,8 @@ Todos los cambios notables de este proyecto serán documentados en este archivo.
 
 ---
 
+- [2026-12-22] feat(importaciones): paso 14 del asistente para importar DIN desde SIGAD
+
 - [2026-12-17] feat(importaciones): códigos SIGAD alternativos (sección y diálogo «misma ficha», «Agrupar repetidos», conservar los códigos de las sucursales y panel «Códigos SIGAD» con recordar y olvidar en los libros 8 a 13)
 
 - [2026-12-16] feat(importaciones): paso 13 Libro de Egresos de SIGAD (fábrica sigadTreasuryKind compartida con ingresos, parser y ruta del paso)
