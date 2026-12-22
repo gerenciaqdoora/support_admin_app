@@ -4,6 +4,8 @@ Todos los cambios notables de este proyecto serán documentados en este archivo.
 
 ---
 
+- [2026-12-22] fix(importaciones): estado «En revisión», problemas por nivel, detalle de errores 422 y conteo en femenino
+
 - [2026-12-22] fix(importaciones): ajustes del paso 14 de DIN probados con SIGAD enero 2025
 
 - [2026-12-22] test: corrige mock de resoluciones SII y elimina prueba de ejemplo de Angular

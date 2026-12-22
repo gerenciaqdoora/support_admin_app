@@ -6,7 +6,7 @@ import { ActivatedRoute } from '@angular/router';
 import { ImportItem, ImportKind } from '@core/imports/import-kind';
 import { NotificationService } from '@core/services/notification.service';
 import { ConsigneeImportSession, ImportItemStatus, Pagination } from '@core/models/consignee-import.model';
-import { skipConfirmMessage, statusLabel } from '../consignee-import.utils';
+import { ItemProblem, apiErrorMessage, itemProblems, skipConfirmMessage, statusLabel } from '../consignee-import.utils';
 import { MatDialog } from '@angular/material/dialog';
 
 const STATUSES: ImportItemStatus[] = ['ready', 'pending', 'edited', 'skipped', 'imported', 'failed'];
@@ -104,7 +104,12 @@ const STATUSES: ImportItemStatus[] = ['ready', 'pending', 'edited', 'skipped', '
                 @for (col of kind.columns; track col.header) {
                   <td class="px-6 py-1.5 font-bold text-slate-700 text-[11px] max-w-xs truncate">{{ col.value(item) }}</td>
                 }
-                <td class="px-6 py-1.5 text-red-700 font-bold text-[10px] min-w-[22rem] max-w-md truncate" [attr.title]="problems(item)">{{ problems(item) }}</td>
+                <td class="px-6 py-1.5 font-bold text-[10px] min-w-[22rem] max-w-md truncate" [attr.title]="problemsText(item)">
+                  @for (p of problems(item); track $index) {
+                    @if (!$first) { <span class="text-slate-300"> · </span> }
+                    <span [class]="p.level === 'error' ? 'text-red-700' : 'text-amber-600'">{{ p.label }}</span>
+                  }
+                </td>
               </tr>
             } @empty {
               <tr><td [attr.colspan]="3 + kind.columns.length" class="p-10 text-center text-[11px] font-black uppercase tracking-widest text-slate-400">No hay filas con este filtro.</td></tr>
@@ -192,10 +197,9 @@ export class ImportWorkComponent {
   issueCodes(): string[] { return Object.keys(this.session().issues ?? {}); }
   label(s: ImportItemStatus): string { return statusLabel(s); }
   issueLabel(code: string): string { return this.kind.issueLabels[code] ?? code; }
-  problems(item: ImportItem): string {
-    return [...item.errors.map((e) => e.code), ...item.warnings.filter((w) => !w.verified).map((w) => w.code)]
-      .map((c) => this.issueLabel(c)).join(' · ') || (item.failure_message ?? '');
-  }
+  /** Errores en rojo (bloquean) y advertencias sin verificar en ámbar (se confirman). */
+  problems(item: ImportItem): ItemProblem[] { return itemProblems(item, this.kind.issueLabels); }
+  problemsText(item: ImportItem): string { return this.problems(item).map((p) => p.label).join(' · '); }
 
   setStatus(s: ImportItemStatus | null): void { this.status.set(s); this.page.set(0); }
   setIssue(code: string): void { this.issue.set(code || null); this.page.set(0); }
@@ -277,7 +281,7 @@ export class ImportWorkComponent {
           this.setIssue('');
           this.changed.emit();
         },
-        error: (err) => this._notification.error(err?.error?.message ?? 'No se pudieron agrupar los repetidos.'),
+        error: (err) => this._notification.error(apiErrorMessage(err, 'No se pudieron agrupar los repetidos.')),
       });
     });
   }
@@ -304,7 +308,7 @@ export class ImportWorkComponent {
       if (!ok) return;
       this._api.bulkVerify(this.companyId(), this.session().id, code, items.map((r) => r.id)).subscribe({
         next: (r) => { this._notification.success(`${r.verified} filas verificadas.`); this.setIssue(''); this.changed.emit(); },
-        error: (err) => this._notification.error(err?.error?.message ?? 'No se pudo verificar en bloque.'),
+        error: (err) => this._notification.error(apiErrorMessage(err, 'No se pudo verificar en bloque.')),
       });
     });
   }
@@ -344,7 +348,7 @@ export class ImportWorkComponent {
       if (!ok) return;
       this._api.skipItems(this.companyId(), this.session().id, { status: this.status(), issue, search: this.search() || null }).subscribe({
         next: (r) => { this._notification.success(`${r.skipped} filas omitidas.`); this.setIssue(''); this.changed.emit(); },
-        error: (err) => this._notification.error(err?.error?.message ?? 'No se pudo omitir en bloque.'),
+        error: (err) => this._notification.error(apiErrorMessage(err, 'No se pudo omitir en bloque.')),
       });
     });
   }

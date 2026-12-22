@@ -19,7 +19,7 @@ import { RcvDefaultsPanelComponent } from '../supplier-import/rcv-defaults/rcv-d
 import { SharedAlertComponent } from '@shared/alert/alert.component';
 import { FileDropzoneComponent } from '@shared/file-dropzone/file-dropzone.component';
 import { ConsigneeImportRouteData } from './consignee-import.resolver';
-import { POLL_MS, RunBase, chunkRows, cancelDiscardMessage, closeDiscardMessage, finalizeRemainingText, retryFailedMessage, reviewAlertText, totalOpen } from './consignee-import.utils';
+import { POLL_MS, RunBase, apiErrorMessage, chunkRows, detectedText, cancelDiscardMessage, closeDiscardMessage, finalizeRemainingText, retryFailedMessage, reviewAlertText, totalOpen } from './consignee-import.utils';
 import { ImportWorkComponent } from './import-work/import-work.component';
 import { ImportedAccountsListComponent } from '../account-auxiliary-import/imported-accounts-list/imported-accounts-list.component';
 import { ImportHistoryComponent } from './import-history/import-history.component';
@@ -192,7 +192,7 @@ interface RunState { base: RunBase; startedAt: number; finishedAt: number | null
               }
               @if (parsed(); as p) {
                 <div class="text-sm bg-slate-50 rounded-xl p-4">
-                  {{ p.rows.length }} {{ kind.periodStep ? (kind.memberLabelPlural ?? 'comprobantes') + ' detectados' : 'filas detectadas' }}@if (p.inactive) { · {{ p.inactive }} inactivas }
+                  {{ detectedText(p.rows.length, kind) }}@if (p.inactive) { · {{ p.inactive }} inactivas }
                   @if (kind.periodStep) {
                     <label class="ml-4 inline-flex items-center gap-2">
                       <span class="font-bold">{{ kind.periodAnyMonth ? 'Periodo tributario' : 'Mes del libro' }}</span>
@@ -267,6 +267,7 @@ export class ConsigneeImportComponent implements OnDestroy {
   private _route = inject(ActivatedRoute);
   /** Qué importación es (consignatarios, proveedores…): textos, API, lector de archivo y alerta. */
   readonly kind = this._route.snapshot.data['kind'] as ImportKind;
+  readonly detectedText = detectedText;
   private _api = inject(this.kind.api);
   private _parser = inject(this.kind.parser);
   private _notification = inject(NotificationService);
@@ -424,7 +425,7 @@ export class ConsigneeImportComponent implements OnDestroy {
     ).subscribe({
       next: (session) => { this.session.set(session); this._notification.success('Filas cargadas. Revise y corrija antes de ejecutar.'); },
       error: (err) => {
-        const message: string = err?.error?.message ?? 'No se pudo crear la sesión de importación.';
+        const message: string = apiErrorMessage(err, 'No se pudo crear la sesión de importación.');
         // Solo una sesión abierta con filas trabajadas ofrece reemplazarla; si ya hay una finalizada o con importaciones, se retoma esa.
         if (err?.status === 409 && !replace && message.includes('filas trabajadas')) { this.confirmReplace.set(true); return; }
         this._notification.error(message);
@@ -459,7 +460,7 @@ export class ConsigneeImportComponent implements OnDestroy {
       this.busy.set(true);
       this._api.closeDefinitively(this.companyId, s.id).pipe(finalize(() => this.busy.set(false))).subscribe({
         next: (closed) => { this.session.set(closed); this._notification.success('Sesión cerrada definitivamente.'); },
-        error: (err) => this._notification.error(err?.error?.message ?? 'No se pudo cerrar la sesión.'),
+        error: (err) => this._notification.error(apiErrorMessage(err, 'No se pudo cerrar la sesión.')),
       });
     });
   }
@@ -471,7 +472,7 @@ export class ConsigneeImportComponent implements OnDestroy {
     this.busy.set(true);
     this._api.resume(this.companyId, s.id).pipe(finalize(() => this.busy.set(false))).subscribe({
       next: (resumed) => { this.session.set(resumed); this._notification.success('Sesión reanudada. Se volvieron a evaluar las filas pendientes.'); },
-      error: (err) => this._notification.error(err?.error?.message ?? 'No se pudo reanudar la sesión.'),
+      error: (err) => this._notification.error(apiErrorMessage(err, 'No se pudo reanudar la sesión.')),
     });
   }
 
@@ -497,7 +498,7 @@ export class ConsigneeImportComponent implements OnDestroy {
           this._notification.success(r.status === 'paused' ? 'Sesión finalizada. Puede reanudarla cuando quiera.' : 'Sesión completada.');
           this.afterProcessing();
         },
-        error: (err) => this._notification.error(err?.error?.message ?? 'No se pudo finalizar la sesión.'),
+        error: (err) => this._notification.error(apiErrorMessage(err, 'No se pudo finalizar la sesión.')),
       });
     });
   }
@@ -519,7 +520,7 @@ export class ConsigneeImportComponent implements OnDestroy {
           this._notification.success(retryFailedMessage(result));
           this.refreshSession();
         },
-        error: (err) => this._notification.error(err?.error?.message ?? 'No se pudo reintentar las filas fallidas.'),
+        error: (err) => this._notification.error(apiErrorMessage(err, 'No se pudo reintentar las filas fallidas.')),
       });
     });
   }
@@ -550,7 +551,7 @@ export class ConsigneeImportComponent implements OnDestroy {
           this.session.set({ ...s, status: 'processing' });
           this.poll();
         },
-        error: (err) => this._notification.error(err?.error?.message ?? 'No se pudo ejecutar la importación.'),
+        error: (err) => this._notification.error(apiErrorMessage(err, 'No se pudo ejecutar la importación.')),
       });
     });
   }
@@ -628,7 +629,7 @@ export class ConsigneeImportComponent implements OnDestroy {
     this._api.assignMasterAccount(this.companyId, { type: account.account.node_type, account_id: account.account.account_id }, extra.path)
       .pipe(finalize(() => this.busy.set(false))).subscribe({
         next: (requirements) => { this.requirements.set(requirements); this._notification.success('Cuenta asociada al impuesto IVA GENERAL.'); },
-        error: (err) => this._notification.error(err?.error?.message ?? 'No se pudo asociar la cuenta al impuesto.'),
+        error: (err) => this._notification.error(apiErrorMessage(err, 'No se pudo asociar la cuenta al impuesto.')),
       });
   }
 
@@ -677,7 +678,7 @@ export class ConsigneeImportComponent implements OnDestroy {
       this.busy.set(true);
       this._api.reassignMasterAccount(this.companyId, s.id).pipe(finalize(() => this.busy.set(false))).subscribe({
         next: (session) => { this.session.set(session); this._notification.success('Cuenta maestra reasignada.'); },
-        error: (err) => this._notification.error(err?.error?.message ?? 'No se pudo reasignar la cuenta maestra.'),
+        error: (err) => this._notification.error(apiErrorMessage(err, 'No se pudo reasignar la cuenta maestra.')),
       });
     });
   }
@@ -707,7 +708,7 @@ export class ConsigneeImportComponent implements OnDestroy {
     const body = decision.forceKind ? { action: decision.action, force_kind: decision.forceKind } : { action: decision.action };
     this._api.confirmAccountReview(this.companyId, sessionId, body).pipe(finalize(() => this.busy.set(false))).subscribe({
       next: (session) => { this.session.set(session); this._notification.success('Cuenta verificada. Revise las filas antes de ejecutar.'); },
-      error: (err) => this._notification.error(err?.error?.message ?? 'No se pudo confirmar la verificación de la cuenta.'),
+      error: (err) => this._notification.error(apiErrorMessage(err, 'No se pudo confirmar la verificación de la cuenta.')),
     });
   }
 
@@ -727,7 +728,7 @@ export class ConsigneeImportComponent implements OnDestroy {
       this.busyLabel.set('Cancelando la sesión…');
       this._api.abort(this.companyId, s.id).pipe(finalize(() => { this.busy.set(false); this.busyLabel.set(null); })).subscribe({
         next: () => this.session.set({ ...s, status: 'aborted', has_backup: { original: false, snapshot: false } }),
-        error: (err) => this._notification.error(err?.error?.message ?? 'No se pudo cancelar la sesión.'),
+        error: (err) => this._notification.error(apiErrorMessage(err, 'No se pudo cancelar la sesión.')),
       });
     });
   }
@@ -737,7 +738,7 @@ export class ConsigneeImportComponent implements OnDestroy {
     if (!s) return;
     this._api.backupUrl(this.companyId, s.id, file).subscribe({
       next: (r) => window.open(r.url, '_blank', 'noopener'),
-      error: (err) => this._notification.error(err?.error?.message ?? 'No se pudo obtener el respaldo.'),
+      error: (err) => this._notification.error(apiErrorMessage(err, 'No se pudo obtener el respaldo.')),
     });
   }
 
