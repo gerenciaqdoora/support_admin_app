@@ -1,6 +1,22 @@
 import { Routes } from '@angular/router';
 import { ShellComponent } from '@app/layout/shell/shell.component';
 import { authGuard } from '@core/guards/auth.guard';
+import { consigneeImportResolver } from '@modules/admin/consignee-import/consignee-import.resolver';
+import { CONSIGNEE_KIND } from '@modules/admin/consignee-import/consignee-import.kind';
+import { SUPPLIER_KIND } from '@modules/admin/supplier-import/supplier-import.kind';
+import { EMPLOYEE_KIND } from '@modules/admin/employee-import/employee-import.kind';
+import { ISSUER_KIND } from '@modules/admin/issuer-import/issuer-import.kind';
+import { ACCOUNT_AUXILIARY_KIND } from '@modules/admin/account-auxiliary-import/account-auxiliary-import.kind';
+import { TRANSFER_BOOK_KIND } from '@modules/admin/transfer-book-import/transfer-book-import.kind';
+import { SALE_BOOK_KIND } from '@modules/admin/sale-book-import/sale-book-import.kind';
+import { PURCHASE_BOOK_KIND } from '@modules/admin/purchase-book-import/purchase-book-import.kind';
+import { HONORARIUM_BOOK_KIND } from '@modules/admin/honorarium-book-import/honorarium-book-import.kind';
+import { INCOME_BOOK_KIND } from '@modules/admin/income-book-import/income-book-import.kind';
+import { EGRESS_BOOK_KIND } from '@modules/admin/egress-book-import/egress-book-import.kind';
+import { DIN_IMPORT_KIND } from '@modules/admin/din-import/din-import.kind';
+import { DISBURSEMENT_KIND } from '@modules/admin/disbursement-import/disbursement-import.kind';
+import { PAYABLE_DISBURSEMENT_KIND } from '@modules/admin/payable-disbursement-import/payable-disbursement-import.kind';
+import { importWizardResolver } from '@modules/admin/import-wizard/import-wizard.resolver';
 
 export const routes: Routes = [
   {
@@ -131,6 +147,111 @@ export const routes: Routes = [
             (m) => m.SiiCertificationComponent,
           ),
         data: { breadcrumb: 'Certificación SII' },
+      },
+      {
+        path: 'admin/imports/:companyId',
+        loadComponent: () =>
+          import('@modules/admin/import-wizard/import-wizard.component').then((m) => m.ImportWizardComponent),
+        resolve: { wizardData: importWizardResolver },
+        data: { breadcrumb: 'Importaciones' },
+      },
+      {
+        path: 'admin/consignee-import/:companyId',
+        loadComponent: () =>
+          import('@modules/admin/consignee-import/consignee-import.component').then((m) => m.ConsigneeImportComponent),
+        resolve: { importData: consigneeImportResolver },
+        data: { breadcrumb: 'Importar consignatarios', kind: CONSIGNEE_KIND },
+      },
+      {
+        path: 'admin/supplier-import/:companyId',
+        loadComponent: () =>
+          import('@modules/admin/consignee-import/consignee-import.component').then((m) => m.ConsigneeImportComponent),
+        resolve: { importData: consigneeImportResolver },
+        data: { breadcrumb: 'Importar proveedores', kind: SUPPLIER_KIND },
+      },
+      {
+        path: 'admin/employee-import/:companyId',
+        loadComponent: () =>
+          import('@modules/admin/consignee-import/consignee-import.component').then((m) => m.ConsigneeImportComponent),
+        resolve: { importData: consigneeImportResolver },
+        data: { breadcrumb: 'Importar empleados', kind: EMPLOYEE_KIND },
+      },
+      {
+        path: 'admin/issuer-import/:companyId',
+        loadComponent: () =>
+          import('@modules/admin/consignee-import/consignee-import.component').then((m) => m.ConsigneeImportComponent),
+        resolve: { importData: consigneeImportResolver },
+        data: { breadcrumb: 'Importar emisores', kind: ISSUER_KIND },
+      },
+      {
+        path: 'admin/disbursement-import/:companyId',
+        loadComponent: () =>
+          import('@modules/admin/consignee-import/consignee-import.component').then((m) => m.ConsigneeImportComponent),
+        resolve: { importData: consigneeImportResolver },
+        data: { breadcrumb: 'Importar desembolsos', kind: DISBURSEMENT_KIND },
+      },
+      {
+        path: 'admin/payable-disbursement-import/:companyId',
+        loadComponent: () =>
+          import('@modules/admin/consignee-import/consignee-import.component').then((m) => m.ConsigneeImportComponent),
+        resolve: { importData: consigneeImportResolver },
+        data: { breadcrumb: 'Importar desembolsos por pagar', kind: PAYABLE_DISBURSEMENT_KIND },
+      },
+      {
+        path: 'admin/account-auxiliary-import/:companyId',
+        loadComponent: () =>
+          import('@modules/admin/consignee-import/consignee-import.component').then((m) => m.ConsigneeImportComponent),
+        resolve: { importData: consigneeImportResolver },
+        data: { breadcrumb: 'Importar auxiliares por cuenta', kind: ACCOUNT_AUXILIARY_KIND },
+      },
+      {
+        path: 'admin/transfer-book-import/:companyId',
+        loadComponent: () =>
+          import('@modules/admin/consignee-import/consignee-import.component').then((m) => m.ConsigneeImportComponent),
+        resolve: { importData: consigneeImportResolver },
+        data: { breadcrumb: 'Importar libro de traspasos', kind: TRANSFER_BOOK_KIND },
+      },
+      {
+        path: 'admin/sale-book-import/:companyId',
+        loadComponent: () =>
+          import('@modules/admin/consignee-import/consignee-import.component').then((m) => m.ConsigneeImportComponent),
+        resolve: { importData: consigneeImportResolver },
+        data: { breadcrumb: 'Importar libro de ventas', kind: SALE_BOOK_KIND },
+      },
+      {
+        path: 'admin/purchase-book-import/:companyId',
+        loadComponent: () =>
+          import('@modules/admin/consignee-import/consignee-import.component').then((m) => m.ConsigneeImportComponent),
+        resolve: { importData: consigneeImportResolver },
+        data: { breadcrumb: 'Importar libro de compras', kind: PURCHASE_BOOK_KIND },
+      },
+      {
+        path: 'admin/honorarium-book-import/:companyId',
+        loadComponent: () =>
+          import('@modules/admin/consignee-import/consignee-import.component').then((m) => m.ConsigneeImportComponent),
+        resolve: { importData: consigneeImportResolver },
+        data: { breadcrumb: 'Importar libro de honorarios', kind: HONORARIUM_BOOK_KIND },
+      },
+      {
+        path: 'admin/income-book-import/:companyId',
+        loadComponent: () =>
+          import('@modules/admin/consignee-import/consignee-import.component').then((m) => m.ConsigneeImportComponent),
+        resolve: { importData: consigneeImportResolver },
+        data: { breadcrumb: 'Importar libro de ingresos', kind: INCOME_BOOK_KIND },
+      },
+      {
+        path: 'admin/egress-book-import/:companyId',
+        loadComponent: () =>
+          import('@modules/admin/consignee-import/consignee-import.component').then((m) => m.ConsigneeImportComponent),
+        resolve: { importData: consigneeImportResolver },
+        data: { breadcrumb: 'Importar libro de egresos', kind: EGRESS_BOOK_KIND },
+      },
+      {
+        path: 'admin/din-import/:companyId',
+        loadComponent: () =>
+          import('@modules/admin/consignee-import/consignee-import.component').then((m) => m.ConsigneeImportComponent),
+        resolve: { importData: consigneeImportResolver },
+        data: { breadcrumb: 'Importar DIN', kind: DIN_IMPORT_KIND },
       },
     ],
   },

@@ -35,6 +35,7 @@ function setup(overview: CertificationOverview, environment = 'certificacion') {
   const service = {
     getCertification: () => of(overview),
     getEnvironment: () => of({ data: { sii_environment: environment } }),
+    listResolutions: () => of([]),
   };
 
   TestBed.configureTestingModule({
